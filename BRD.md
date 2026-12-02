@@ -3,7 +3,7 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.0 — draft for business review |
+| Version | 1.1 — audience personalization refinement |
 | Date | 2026-12-02 |
 | Status | Proposed |
 | Business sponsor / owner | Portfolio owner |
@@ -15,7 +15,7 @@
 
 The initiative seeks to improve the portfolio owner's access to qualified, high-paying international remote engineering opportunities by turning an existing static professional portfolio into an intelligent professional discovery, technical credibility and recruitment conversion platform.
 
-The AI chatbot is a personalized interface through which recruiters, hiring managers, engineering leaders, prospective clients and developers can discover relevant professional evidence, understand capabilities and identify appropriate next steps. Semantic search, RAG, prompt engineering, prompt evaluations, MCP and agentic workflows provide tangible proof of modern AI engineering competence rather than merely adding keywords to the owner's resume.
+The AI chatbot is a personalized interface through which recruiters, hiring managers, technical/solution architects, engineering leaders, prospective clients and developers can discover relevant professional evidence, understand capabilities and identify appropriate next steps. Semantic search, RAG, prompt engineering, prompt evaluations, MCP and agentic workflows provide tangible proof of modern AI engineering competence rather than merely adding keywords to the owner's resume.
 
 **Primary business outcome:** secure an acceptable remote employment offer. **Secondary outcomes:** strengthen professional credibility, improve job application and interview effectiveness, generate qualified consulting enquiries and develop reusable engineering assets.
 
@@ -111,11 +111,12 @@ Detailed compensation expectations, geographic preferences, job application reco
 | --- | --- | --- |
 | Portfolio owner / sponsor | Better employment opportunities with controlled effort and spend | Career progression and sustainable operating model |
 | Recruiter / HR | Quickly establish suitability for a role | Concise, evidence-based profile and contact option |
-| Technical hiring manager | Assess depth, trade-offs and real engineering work | Relevant technical evidence, demos and interview confidence |
+| Technical hiring manager / engineering manager | Assess hands-on delivery, ownership and team fit | Relevant project evidence and interview confidence |
+| Technical / solution architect | Assess system design, integration decisions, scalability, security and trade-offs | Confidence in architectural reasoning supported by case studies and diagrams |
 | CTO / engineering leader | Understand delivery, architecture and strategic capability | Confidence in enterprise impact and technical leadership |
 | Potential client | Establish whether capabilities fit business needs | Qualified consulting conversation |
 | Developer / AI enthusiast | Explore implementation quality and learn from examples | Public code, documented experiments and architecture |
-| General visitor | Understand professional background without specialist knowledge | Accessible summary and navigation |
+| Other / general visitor | Understand professional background or explore a different purpose | Accessible summary and relevant navigation |
 | Service operator (initially owner) | Maintain content, safety, availability and cost | Predictable operations and controlled releases |
 | Data subjects / employers | Ensure personal and proprietary information is not misused | Confidentiality and privacy protection |
 
@@ -150,7 +151,7 @@ Priorities: Must = essential to initial business release; Should = subsequent va
 | ID | Priority | Business requirement | Business acceptance |
 | --- | --- | --- | --- |
 | BR-01 | Must | Existing portfolio must remain a usable professional entry point | Visitors can explore profile, resume and contact even when AI is unavailable |
-| BR-02 | Must | Visitors must receive a relevant experience based on their chosen role and intent | Persona switching and natural-language questions produce appropriate depth and evidence |
+| BR-02 | Must | Visitors must receive relevant answers tailored to their audience role and question intent, with no required identification | HR receives hiring-focused summaries, architects receive design evidence, clients receive business relevance; all share consistent facts, may change depth or role, and may skip selection |
 | BR-03 | Must | Recruiters must be able to assess suitability against a job requirement | Supported, partially supported and unevidenced requirements are distinguished with references |
 | BR-04 | Must | Professional claims must be accurate and supported | Approved sources back material claims; uncertainty is acknowledged |
 | BR-05 | Must | Interested visitors must have clear next actions | Relevant resume, project or contact route is available without compulsory chatbot use |
@@ -177,6 +178,8 @@ Priorities: Must = essential to initial business release; Should = subsequent va
 | Outcome | Receive an acceptable offer | Application and interview preparation support | Qualified offer |
 
 A qualified opportunity is one that meets owner-approved role, geographic/remote eligibility, work arrangement and compensation criteria, or is explicitly marked for review when information is missing. A job offer is not considered successful merely because it is remote; the owner must determine acceptability.
+
+Role selection is primarily about communicating with different professionals in a way that helps them assess the same candidate: HR needs concise fit, technical architects need design decisions and trade-offs, engineering managers need execution evidence, and clients need business relevance. It is not a permission mechanism, a mandatory lead capture form or a requirement to create separate assistants. Explicit questions and requested detail override audience defaults.
 
 The chatbot should improve access to evidence, not pressure visitors or disguise itself as the owner. Static content and direct contact remain available. Visitors may skip role selection; self-selected role is a preference, not verified identity.
 
