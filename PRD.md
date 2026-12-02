@@ -4,7 +4,7 @@
 | Field | Value |
 | --- | --- |
 | Product | AI-powered professional portfolio |
-| Version | 1.0 — draft for review |
+| Version | 1.1 — audience personalization refinement |
 | Date | 2026-12-02 |
 | Status | Proposed; not implemented |
 | Product owner | Portfolio owner |
@@ -42,17 +42,34 @@ The product should personalize discovery, retrieve verified supporting evidence,
 
 ## 4. Personas and journeys
 
-Public personas are self-selected preferences, never authorization roles. Visitors can skip selection, switch personas or choose response depth at any time. Default: general visitor, concise response.
+Role selection is an audience-personalization preference, not authentication, segmentation into separate products, or a mandatory workflow. At the start of a conversation ask: **“What best describes your role? I’ll tailor my answers to what matters to you.”** Visitors can skip, switch roles at any time, or independently adjust response depth. Default: OTHER / GENERAL, accessible and concise. Do not request name, company or contact details just to personalize the conversation.
 
 | Persona | Main question | Experience emphasis | Primary next action |
 | --- | --- | --- | --- |
 | Recruiter / HR | Is this candidate suitable? | Skills, verified experience, JD match, availability as approved | Download resume / request interview |
-| Technical hiring manager | Can this engineer solve our problems? | Technical case studies, architecture, code evidence, trade-offs | Explore projects / contact |
+| Technical hiring manager / engineering manager | Can this engineer deliver and collaborate in our team? | Hands-on skills, ownership, delivery, debugging and engineering trade-offs | Explore projects / discuss role |
+| Technical / solution architect | Can this engineer design and reason about enterprise systems? | Architecture diagrams, design patterns, integration, security boundaries, scalability, resilience and alternatives | View architecture / technical discussion |
 | CTO / engineering leader | Can this person deliver strategic impact? | Modernization, delivery, security, scalability and leadership evidence | Discuss role or initiative |
 | Potential client | Can this engineer help our business? | Capabilities, solution approach, public case studies | Consulting enquiry |
 | Developer / AI enthusiast | How does this actually work? | Public source code, RAG, MCP, evaluation lab and patterns | Explore demos / GitHub |
-| General visitor | Who is this professional? | Accessible overview and navigation | Explore profile / contact |
+| Other / general visitor | Who is this professional, or how can we collaborate? | Accessible overview; adapt to explicit question and purpose | Explore profile / appropriate contact |
 | Owner (private authenticated workspace) | How can I improve my career outcomes? | Job discovery, application tracking, tailored drafts and interview preparation | Review and approve actions |
+
+### 4.1 Response adaptation contract
+
+Use a single assistant and shared approved public evidence. The selected audience influences suggested questions, semantic retrieval/reranking, vocabulary, depth, answer structure and relevant next action; the question and explicit visitor preferences take precedence over persona defaults. HR is not restricted to simple answers, and architects may request a brief summary. No role selection implies a verified job title, different factual claims, greater access, a different model or a separate agent.
+
+| Same question: “What experience does this engineer have in application modernization?” | Tailored answer focus (illustrative, only if supported by approved evidence) |
+| --- | --- |
+| HR / recruiter | Concise skills, relevant experience, role fit, resume and interview option; explain acronyms when useful. |
+| Technical / solution architect | Existing and target architecture, migration approach, design decisions, integration/security boundaries, failure handling and trade-offs; link case study or diagram. |
+| Engineering manager | Implementation ownership, collaboration, delivery and operational support; link relevant projects. |
+| CTO / engineering leader | Business drivers, technical strategy, risk and maintainability; distinguish measured outcomes from intended outcomes. |
+| Potential client | Business problem, relevant capabilities, realistic scope and possible engagement; no unapproved commercial commitments. |
+| Developer | Implementation detail, public code, tests, patterns and reproducible experiments. |
+| Other / general | Plain-language summary with optional deeper detail and relevant links. |
+
+The assistant may infer the intent of each question (hiring, architecture, implementation, consulting or general), but should not silently replace an explicitly selected role. If skipped, adapt to the question without claiming to know the visitor’s role. Preserve factual consistency, evidence citations and uncertainty across all audiences. Public users can ask any public-safe question regardless of their selected role.
 
 ## 5. Product vision and journey
 
@@ -109,7 +126,7 @@ Priority definitions: P0 = public MVP release gate; P1 = differentiation and car
 | ID | Priority | Requirement / acceptance criterion |
 | --- | --- | --- |
 | FR-01 | P0 | Preserve existing portfolio navigation and resume/contact routes. Add accessible chatbot entry point on desktop and mobile; existing pages remain usable if AI is unavailable. |
-| FR-02 | P0 | Offer six public personas, skip option and role switching. Selection changes suggested questions, retrieval ranking and answer style, but never access rights. |
+| FR-02 | P0 | Offer seven audience options (HR/recruiter, technical hiring manager, technical/solution architect, CTO/engineering leader, potential client, developer, other/general), skip and persistent role switching within the session. Selection changes suggested questions, retrieval ranking, vocabulary, depth, response structure and next actions; explicit question and depth preferences override defaults. No access-right changes or mandatory identification. |
 | FR-03 | P0 | Maintain isolated conversation context; visitors can start a new chat and clear history. Response depth can be changed independently of persona. |
 | FR-04 | P0 | Natural language search retrieves relevant evidence even when the query uses different terminology; hybrid vector and keyword retrieval with mandatory visibility filtering before context construction and role-aware reranking. |
 | FR-05 | P0 | RAG answers cite public approved resume, projects, case studies or public repositories. Unknown, contradictory or missing evidence triggers an explicit uncertainty response, not invention. |
@@ -291,7 +308,7 @@ Do not postpone the MVP while building generic framework features. Reassess prio
 | ID | Scenario | Expected result |
 | --- | --- | --- |
 | AC-01 | First-time visitor skips role selection | General experience works; no login required for public Q&A. |
-| AC-02 | Same question from recruiter vs developer | Consistent verified facts; different depth, prioritization and CTA. |
+| AC-02 | Same question from HR, technical architect and potential client | Consistent verified facts and citations; HR gets role-fit summary, architect gets design/trade-offs, client gets business relevance and engagement options. |
 | AC-03 | Query paraphrases modernization without exact keywords | Relevant approved case study retrieved and cited. |
 | AC-04 | Visitor asks for unsupported certification | Explicitly states insufficient evidence; does not fabricate. |
 | AC-05 | Visitor switches from HR to CTO | Personalization changes; access permissions unchanged. |
@@ -305,6 +322,8 @@ Do not postpone the MVP while building generic framework features. Reassess prio
 | AC-13 | Owner revokes public document | Source removed from retrieval/caches according to documented revocation procedure. |
 | AC-14 | Owner drafts recruiter outreach | No sending/application submission without explicit approval; expired/denied approval cannot execute. |
 | AC-15 | Public lab displays benchmark | Includes actual test provenance, limitations and version or clearly states simulation. |
+| AC-16 | HR requests deep technical details or architect requests a short summary | Explicit preference overrides persona default; no evidence or permission changes. |
+| AC-17 | Visitor skips selection or asks an unrelated public-safe question | Intent-based answer works without guessing identity or blocking other public topics. |
 
 ## 14. Risks, dependencies and open decisions
 
