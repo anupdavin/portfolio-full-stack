@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.0 — split from System Design v1.2 |
+| Version | 1.1 — caching, TTL and prompt caching |
 | Date | 2026-12-02 |
 | Status | Proposed for architecture review; not implemented |
 | Scope | Implementation-oriented contracts, data model, algorithms, workflows, controls and test gates |
@@ -24,7 +24,8 @@ Implement the proposed HLD using Java 21, Spring Boot and model adapters, with t
 | IntentRouter | Query + bounded context -> Intent | Choose allowed task; no permission elevation |
 | RetrievalService | AuthorizedPublicQuery -> EvidenceBundle | Hybrid search, ranking, source eligibility |
 | PromptComposer | EvidenceBundle + AudienceContext + Task -> ModelRequest | Versioned templates and bounded token budget |
-| ModelGateway | ModelRequest + Deadline -> CandidateResponse | Provider adapter, timeout, usage settlement |
+| ModelGateway | ModelRequest + Deadline -> CandidateResponse | Provider adapter, native prompt cache policy, timeout, usage settlement |
+| CachePort / CacheEligibilityPolicy | Versioned scoped key -> optional cached value | Cache-aside, TTL, bounded wait, invalidation |
 | ResponseValidator | CandidateResponse + EvidenceBundle -> ValidatedAnswer | Enforce schema, evidence, safety and next-action allowlist |
 | ToolGateway | AuthorizedToolCommand -> ToolResult | Check schema, scope, deadline, network and side-effect approval |
 | KnowledgePublisher | ApprovedSourceRevision -> PublishedRevision | Idempotent ingestion, activation, revocation |
@@ -497,6 +498,157 @@ Capacity planning: concurrent requests approximately arrival rate x mean service
 
 Budget: reserve maximum estimated request usage atomically before provider calls; settle actual usage, reconcile timeout/unknown outcomes conservatively, cap retries and tools, block additional calls at hard limit. Track cost per conversation and qualified enquiry. No fixed monthly spend approved yet.
 
+### 9.1 Cache policy and deadline design
+
+#### Cache inventory and starting TTLs
+
+These are proposed tuning defaults, not measured or approved production settings. Use expire-after-write (hard TTL), size/weight bounds and a maximum absolute lifetime. Cache hits must not extend hard TTL. Caches are optimizations, not authoritative storage.
+
+| Cache | Scope / stored value | Initial TTL | Local maximum | MVP status |
+| --- | --- | --- | --- | --- |
+| prompt-template | Immutable compiled trusted base/audience/task templates, versioned | 60 min | 256 entries | P0 |
+| public-source-metadata | Approved public titles/URLs and revision metadata; never use as sole authorization proof | 10 min | 2,000 | P0 |
+| approved-embedding | Vectors for approved source text or curated public FAQ queries; model-versioned | 24 h | 2,000 | P0 |
+| public-retrieval | Ranked chunk/revision IDs for curated public, context-free questions | 5 min | 500 | P0 |
+| public-tool-result | Approved read-only GitHub/project output; validated resource and freshness | 2 min | 200 | P1 |
+| exact-public-faq-answer | Validated answer + citations for curated FAQ, role/depth/version-bound | 60 s | 200 | P1, off by default |
+| semantic-answer | Similarity-based prior answer reuse | N/A | N/A | Off; requires explicit evaluation and approval |
+| provider-prompt-prefix | Provider-managed processing of stable trusted prefix | Provider/model-dependent | Provider-managed | P0 when supported and approved |
+
+These local counts require heap/load testing; use maximumWeight for large vector or tool values, enforce serialized value size and do not put large raw documents in cache. No shared cache for arbitrary visitor queries, JDs, personalized chat histories, private job results, secrets, rejected/failed outputs or unapproved tool responses. Cache embedding work for approved documents only; authoritative persisted embeddings are in pgvector and survive cache eviction. Per-request temporary memoization may be used for non-sensitive operations; session memory has its own expiry/deletion rules. The cache cannot extend data retention. Optional negative caching is off initially; do not cache access denial or provider errors.
+
+#### Cache keys and invalidation
+
+Canonical serialization + namespaced SHA-256 (or keyed HMAC for any approved non-public identifier; do not hash arbitrary sensitive input into shared keys). Keys must not contain raw prompt/query text or PII. Use environment, corpus scope and schema version in every namespace.
+
+```text
+template:env:schema:baseVersion:persona:personaVersion:taskVersion
+embedding:env:public:modelVersion:dim:normalization:approvedContentHash
+retrieval:env:public:corpusEpoch:embeddingGeneration:rankingVersion:
+          policyVersion:persona:depth:task:locale:canonicalFaqId
+tool:env:public:toolVersion:policyVersion:resourceRevision:argsDigest
+answer:env:public:corpusEpoch:policyVersion:promptVersion:modelConfig:
+       outputSchemaVersion:rankingVersion:persona:depth:task:locale:faqId
+```
+
+The FAQ ID comes from an owner-approved allowlist of exact context-free questions; do not classify arbitrary user input into a shared answer-cache hit via similarity alone. Disable answer caching for follow-up, time-sensitive, user-specific, or side-effecting workflows. Cache retrieved IDs plus scores rather than full arbitrary prompt context. Re-load authorized active chunks before using them. Store creation time, hard expiry, source revision IDs and version snapshot with cached results. Explicit style/depth overrides either appear in the key or bypass the cache.
+
+Authoritative active corpus generation and policy version must be read from the source of truth, not trusted from stale cache metadata. Changes increment a monotonic generation/epoch transactionally with publication/revocation. Cache get and put check generation and source eligibility; recheck at output emission, discard stale in-flight work, and retry only within remaining budget. Implement eviction via transaction outbox/invalidation events if multiple nodes are introduced. Versioned key isolation and authoritative checks are mandatory even if event delivery is delayed. TTL bounds storage freshness but is not sufficient to enforce revocation. A revocation committed before the final authoritative check blocks release; already delivered bytes cannot be recalled. If eligibility check fails/unavailable, fail closed rather than serving stale evidence. Role switch never reuses role-specific answer keys; model/prompt/tool changes invalidate affected namespaces. Provider caches follow external retention rules; do not resend revoked text as part of a stable prefix.
+
+#### Cache-aside and concurrent loading
+
+```text
+resolve(key, deadline, authorizedScope, currentVersion):
+    enforce current policy and quota
+    if not cacheEligible(request): return boundedLoad(deadline)
+    entry = optionalCache.get(key, min(cacheReadTimeout, remaining))
+    if entry and notExpired(entry) and versionMatches(entry):
+        revalidate active revisions and scope
+        if eligible: return entry
+    result = boundedSingleFlight(key, deadline, authorizedScope)
+    validate schema, source eligibility and current generation
+    if approved and cacheEligible(result) and beforeDeadline:
+        optionalCache.put(key, result, hardTTL)
+    return result
+```
+
+Single-flight coalesces identical approved public cache misses only, with bounded waiters, per-caller authorization and deadlines; cancel or detach timed-out waiters, do not let one caller extend the loader's deadline. Optional distributed locks are unnecessary for MVP; if introduced, lease expiry, ownership token and atomic compare/delete must be tested. Add small bounded TTL jitter without extending the configured hard maximum. Eviction and invalidation failures must not fail open. Never blindly retry a model request with unknown billing or an external action. Cache failure bypasses optional cache only; if authority, rate limiter or budget ledger is unavailable, stop protected work.
+
+#### Independent timeouts and budget propagation
+
+| Control | Proposed default | Behavior |
+| --- | --- | --- |
+| Local cache read/lookup wait | 25 ms | Bypass optional cache on contention |
+| Redis connect / command (if enabled) | 200 ms / 100 ms | Bypass optional cache; no unbounded reconnect on request path |
+| Single-flight waiter | 250 ms | Bounded live fallback only if quota and capacity permit |
+| Database pool acquisition / search statement | 250 ms / 1 s | Cancel or bounded keyword fallback if still authorized |
+| Embedding provider call | 2 s | Bounded keyword-only retrieval if evidence is adequate; otherwise unavailable |
+| Model request | 8 s | Cancel where supported; account for possibly billed work |
+| Public read-only MCP tool | 3 s | Return partial verified evidence or unavailable |
+| Ordinary public chat total deadline | 12 s | Deadline shared by all stages, including validation |
+| JD / complex public workflow deadline | 30 s | Status events only; final answer validated |
+| Anonymous session idle / absolute expiry | 15 min / 60 min | Revoke access, clear according to retention policy |
+
+Numbers are initial configurable caps, not additive guarantees; every stage uses min(stage cap, remaining monotonic deadline minus required validation/cleanup allowance). Ordinary chat p95 first usable response <=5 seconds remains a separate provisional performance target, not a promise that 12-second timeouts satisfy it. Distinguish socket connect/read limits, DB statement cancellation, cache operation deadlines, cache TTL and session expiry. Retries only within remaining time/budget, for known safe transient failures; propagate cancellation where supported and reconcile ambiguous usage. Return 503 controlled unavailable or 429 for quota, preserve static content; no unvalidated streaming. Do not cache timeout/failure responses.
+
+#### Provider-native prompt caching
+
+Application template caching avoids rebuilding immutable instructions. Provider prompt caching is different: the provider may reuse computation for an eligible identical prefix while generating a fresh answer. It is not a Redis copy of the answer. A provider adapter declares support, model eligibility, cache controls, minimum prefix length, retention options, cache metrics and privacy constraints. Do not make provider-specific TTL or savings universal.
+
+```text
+STABLE PREFIX (eligible only when policy permits)
+  trusted base instructions + approved response schema
+  fixed approved tool definitions / stable examples
+  optional trusted audience/task template (versioned)
+-------------------- provider cache boundary --------------------
+DYNAMIC SUFFIX (not explicitly selected for shared caching)
+  explicit depth/style + bounded session context
+  authorized live RAG evidence with revision IDs
+  user query / transient JD / untrusted tool result
+```
+
+Actual serialized provider order matters: adapt to SDK/provider ordering, keep stable content byte/token identical and place variable fields/timestamps last. No prompt padding just to reach a threshold. Some providers cache automatically, so exclusion of dynamic suffix from an explicit breakpoint does not guarantee provider-side non-retention. Before launch review actual provider data controls for all transmitted content; if unsuitable do not transmit restricted content to that provider. Do not include secrets or private data in a shared prefix; private workflows use independently approved data handling and no deliberate shared prefix caching by default.
+
+Provider examples: OpenAI supports automatic prefix caching on eligible inputs and models; inspect supported configuration and cached-token usage. Anthropic Messages API supports cache-control breakpoints for eligible prefixes; select explicit stable-prefix boundary and approved retention option. Provider API/version, retention, pricing and exact parameter mapping are deferred until provider selection. See [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching), [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [Caffeine eviction](https://github.com/ben-manes/caffeine/wiki/Eviction). Provider miss is normal: generate with fresh approved context and enforce all normal checks. Budget conservatively at uncached rate until actual usage is known.
+
+#### Proposed implementation interfaces and configuration
+
+```java
+interface CachePort<K,V> {
+    Optional<V> get(K key, Duration timeout);
+    void put(K key, V value, Duration ttl, Duration timeout);
+    void evict(K key);
+}
+interface CacheEligibilityPolicy {
+    boolean eligible(CacheRequest request, AuthorizationScope scope);
+}
+interface PromptCachePolicy {
+    PromptCachePlan plan(ModelRequest request, ProviderCapabilities capabilities);
+}
+```
+
+Illustrative Spring Boot custom configuration (not built-in property names or tested code):
+
+```yaml
+portfolio:
+  cache:
+    provider: caffeine
+    redis-enabled: false
+    exact-faq-answer-enabled: false
+    semantic-answer-enabled: false
+    ttl:
+      prompt-template: 60m
+      public-source-metadata: 10m
+      approved-embedding: 24h
+      public-retrieval: 5m
+      public-tool-result: 2m
+      exact-public-faq-answer: 60s
+    read-timeout: 25ms
+    redis-connect-timeout: 200ms
+    redis-command-timeout: 100ms
+    single-flight-wait: 250ms
+  ai:
+    prompt-cache:
+      mode: provider-supported
+      stable-approved-prefix-only: true
+      require-provider-privacy-review: true
+    timeout:
+      chat: 12s
+      workflow: 30s
+      embedding: 2s
+      model: 8s
+      tool: 3s
+      db-search: 1s
+```
+
+Use cache decorator around approved application ports; Caffeine per-cache builder with expiry and weight/size bounds, injected clock/ticker for tests. Redis adapter optional; TLS/auth, key isolation and server/client timeout settings. Cache read/put timeout for an in-process cache is a request wait budget, not a guarantee of preempting arbitrary code. Prefer asynchronous bounded loader execution where calls block. Provider cache configuration is resolved server-side, not user-controlled.
+
+#### Caching observability and test gates
+
+Record per layer hit/miss/bypass/expiry/eviction, load latency, cache size/weight, single-flight wait, version mismatch and stale-source denial; provider cached/read/write input tokens where exposed, uncached tokens, request latency and actual billed cost. No raw keys, prompts or user queries in telemetry. Calculate cache hit rate = hits/(hits+misses), report bypass separately; compare cold vs warm latency and cost using same workload/model/prompt, report cache writes and retention effects. Do not invent savings.
+
+Tests: fake clock expiration; hard TTL not extended by hit; max size/weight; optional-cache timeout/outage bypass; provider cache hit/miss still generates and validates; exact FAQ role/model/prompt key isolation; no shared JD or conversation cache; revoked source during concurrent load; stale invalidation event; authority unavailable fail closed; concurrent cache misses; deadline propagation and cancellation; budget reconciliation; no caching failed results; provider no-support fallback; cold vs warm evaluation equivalence. Add to CI with existing RAG/security tests.
+
 ## 10. Observability, AI evaluation and release quality
 
 Trace pipeline: ingress -> policy -> retrieval -> prompt assembly -> model -> tool -> validator -> result. Use OpenTelemetry and metrics for latency, failures, retrieval candidate counts, token/cost use, quota denials and workflow outcomes. Never expose raw hidden reasoning, secrets or private career records. Public lab publishes curated summaries with methodology, dataset size, versions, date and limitations.
@@ -524,6 +676,7 @@ These are targets, not actual results or guarantees against all attacks. Test he
 | Tools / workflows | Disallowed tool or destination, invalid arguments, timeout, denied or expired approval, duplicate external action |
 | Data lifecycle | Idempotent ingestion, active revision switch, index generation rollback, deletion and cache invalidation |
 | Resilience / budgets | Provider outage, concurrent reservations, queue saturation, static fallback |
+| Caching / deadlines | TTL, cache bypass, version invalidation, role isolation, provider prefix hit/miss, deadline propagation and cold/warm quality |
 | UI and API | Mobile/keyboard navigation, source links, existing portfolio regression, error contracts |
 | Release | Critical security tests and PRD evaluation gates pass; reproducible results and owner-approved evidence |
 
@@ -587,6 +740,8 @@ This is a proposal, not a listing of existing backend files. Avoid conflicts wit
 | Career workspace | FR-15–17 | AC-14 | BR-11,12,14 |
 | Engagement / improvement | FR-18 | Owner-reviewed analytics tests | BR-13 |
 | Framework extension | FR-19–20 | Integration and provider contract tests | BR-15 |
+
+| Cache / deadline implementation | FR-21–23 | AC-18–21 | BR-07,08,09 |
 
 ## 13. Implementation decisions pending
 
