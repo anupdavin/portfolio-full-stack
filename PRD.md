@@ -4,7 +4,7 @@
 | Field | Value |
 | --- | --- |
 | Product | AI-powered professional portfolio |
-| Version | 1.2 — RAG and vector database requirements |
+| Version | 1.3 — caching and prompt caching requirements |
 | Date | 2026-12-02 |
 | Status | Proposed; not implemented |
 | Product owner | Portfolio owner |
@@ -145,6 +145,9 @@ Priority definitions: P0 = public MVP release gate; P1 = differentiation and car
 | FR-18 | P1 | Track privacy-safe engagement and feedback; use aggregate insights to propose knowledge or prompt improvements, subject to owner approval and regression testing. |
 | FR-19 | P2 | Extract stable reusable components into a Spring Boot starter / SDK with configurable ports, adapters, policies and examples; release only after API contracts and tests stabilize. |
 | FR-20 | P2 | Optional multi-model routing, advanced agent collaboration, self-hosted deployments and stronger enterprise isolation as justified by demand. |
+| FR-21 | P0 | Support bounded cache-aside for eligible approved public data and prompt templates, independently configurable hard TTLs and operation/request deadlines, versioned keys and revocation invalidation. Optional cache failure bypasses cache only; never bypass authorization, quota or source checks. |
+| FR-22 | P0 | Support provider-native prompt-prefix caching when model capability, privacy and retention policy permit; stable approved prefix, fresh dynamic context and validated generation on every model call; measure cached input tokens, latency and actual costs. Unsupported providers remain functional. |
+| FR-23 | P1 | Optional exact validated public FAQ answer caching only with role, model, prompt, source and policy isolation, explicit eligibility and current source checks. Disabled by default; semantic answer reuse deferred pending evaluation. |
 
 ## 7. AI engineering requirements
 
@@ -224,6 +227,8 @@ Threat model: prompt injection (direct/indirect), data exfiltration, cross-sessi
 
 Recruiter-uploaded JD text is transient by default, bounded in size, treated as untrusted, and not added to the knowledge index or used for training without explicit permission. Do not publish real applicant data or private application strategy details.
 
+See [HLD §11.1](./HLD.md#111-multi-level-caching-and-deadline-architecture) and [LLD §9.1](./LLD.md#91-cache-policy-and-deadline-design) for cache architecture, key contracts, initial TTL/timeout settings and provider caching policy. All defaults remain provisional.
+
 ## 9. Non-functional requirements (provisional)
 
 | Area | Requirement / target |
@@ -232,6 +237,7 @@ Recruiter-uploaded JD text is transient by default, bounded in size, treated as 
 | Latency | P95 first usable response <= 5 seconds for ordinary questions under agreed benchmark conditions; show progress for longer workflows; measure tool workflows separately. |
 | Reliability | Public portfolio remains available during model outage; bounded timeouts and fallback. Define service SLO after baseline measurements. |
 | Cost | Configurable per-session/request/global limits; alert and stop model calls when hard budget reached. Choose actual monthly spend limit before public launch. |
+| Caching | Bounded TTL and size, scope-safe keys, immediate source/policy invalidation, bounded optional-cache fallback, no shared personalized/JD data. Measure hit/miss and cold/warm performance; no assumed savings. |
 | Maintainability | Separate domain/application core from providers via ports; typed contracts, versioned configuration and automated tests. |
 | Observability | Trace request, retrieval, tool, evaluation and model spans; measure latency, errors, token use, cost and policy denials with privacy-safe telemetry. |
 | Deployment | Reproducible local setup, documented build/test commands, separate secrets/config for environments and rollback plan. |
@@ -326,6 +332,10 @@ Do not postpone the MVP while building generic framework features. Reassess prio
 | AC-15 | Public lab displays benchmark | Includes actual test provenance, limitations and version or clearly states simulation. |
 | AC-16 | HR requests deep technical details or architect requests a short summary | Explicit preference overrides persona default; no evidence or permission changes. |
 | AC-17 | Visitor skips selection or asks an unrelated public-safe question | Intent-based answer works without guessing identity or blocking other public topics. |
+| AC-18 | Cache entry expires or optional cache read times out | Expired value is ineligible; bounded live fallback or controlled unavailable response, no security bypass. |
+| AC-19 | Source/prompt/policy changes or visitor switches persona | Stale or cross-role cached result not served; authoritative source eligibility verified. |
+| AC-20 | Provider prompt cache hits, misses or is unsupported | Fresh answer generated and validated; usage measured when available; approved data handling enforced. |
+| AC-21 | Shared cache receives arbitrary visitor query, JD, private context or failed response | Ineligible for shared caching; no leakage. |
 
 ## 14. Risks, dependencies and open decisions
 
