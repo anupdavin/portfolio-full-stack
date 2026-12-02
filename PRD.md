@@ -4,7 +4,7 @@
 | Field | Value |
 | --- | --- |
 | Product | AI-powered professional portfolio |
-| Version | 1.1 — audience personalization refinement |
+| Version | 1.2 — RAG and vector database requirements |
 | Date | 2026-12-02 |
 | Status | Proposed; not implemented |
 | Product owner | Portfolio owner |
@@ -164,6 +164,8 @@ Query + persona + session -> Intent / query rewrite
 Knowledge metadata: source ID, title, canonical URL, category, approved facts, topics, technologies, technical depth, relevant personas, visibility, verification status, version, last verified date and owner approval. Keep public and private collections separate; enforce access filters server-side. Persona is a ranking signal, not an access filter. Role selection must not suppress strongly relevant evidence.
 
 Baseline retrieval: hybrid vector/keyword search, fusion, optional reranking and top-k evidence selection. Compare against vector-only baseline. Calibrate relevance weights with labeled queries rather than assuming fixed weights. If no sufficient evidence is available, abstain or ask a focused clarification. Citations resolve to actual approved sources.
+
+**Vector database requirement:** use a server-side, provider-independent retrieval port backed initially by PostgreSQL + pgvector (proposed), with full-text search and metadata filtering. Support source/revision/chunk/embedding records, model-version and dimension validation, repeatable ingestion, deduplication, index-generation migration, owner-approved publication and immediate exclusion of revoked sources. Keep public and private corpora and credentials separate. Start with exact search; evaluate approximate indexes only against measured need and retrieval quality. The vector database supplies evidence, not final answers or authorization. See [System Design, section 7](./SYSTEM_DESIGN.md#7-rag-and-semantic-search-design) for detailed architecture, schema, search contracts and evaluation.
 
 ### 7.2 Prompt and context engineering
 
