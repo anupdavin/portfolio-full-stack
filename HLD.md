@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.0 — split from System Design v1.2 |
+| Version | 1.1 — caching and deadline architecture |
 | Date | 2026-12-02 |
 | Status | Proposed for architecture review; not implemented |
 | Scope | System architecture, trust boundaries, major components, technology decisions and deployment |
@@ -132,7 +132,8 @@ A shared process is an MVP compromise, not a hard isolation boundary. Public and
 | RetrievalService | Authorized query rewriting, hybrid retrieval, evidence ranking | Strategy / Adapter |
 | PromptRegistry | Versioned base, persona and task prompts | Registry / Composite |
 | ContextAssembler | Token-bounded, source-tagged evidence and session history | Builder |
-| ModelGateway | Provider abstraction, structured outputs, timeout, spend limits | Port / Adapter / Circuit Breaker |
+| ModelGateway | Provider abstraction, structured outputs, timeout, spend limits, native prompt cache capabilities | Port / Adapter / Circuit Breaker |
+| CachePolicy / CachePort | Scope-safe bounded caches, versions, expiry, invalidation and deadlines | Cache-Aside / Decorator |
 | ToolGateway | Schema validation, policy, allowlists, controlled execution | Command / Protection Proxy |
 | ResponseValidator | Citation resolution, schema, grounding and output security | Chain of Responsibility |
 | KnowledgePublisher | Review, classification, indexing, revocation | State / transactional outbox |
@@ -311,6 +312,57 @@ The MVP serves a small professional corpus and starts with one backend deploymen
 
 The PRD's provisional p95 first usable response target is <=5 seconds under agreed benchmark conditions. Measure complete validated response latency separately. Enforce per-request, session and global budgets; reserve spend before inference and reconcile actual usage. No production traffic, cost ceiling, sizing or service SLO is yet approved. Detailed limit suggestions and failure behavior are in the LLD.
 
+### 11.1 Multi-level caching and deadline architecture
+
+```text
+Visitor -> API / Session / Security / Rate & Budget Policy
+                      |
+              Authorized request
+                      |
+        +-------------v--------------+
+        | Cache policy + key builder |  Persona / intent / versions
+        +-------------+--------------+
+                      |
+          Optional exact answer cache (P1, disabled by default)
+             hit -> revalidate sources / policy -> output gate
+             miss
+                      |
+       Query embedding cache -> Embedding provider on miss
+                      |
+       Retrieval cache -> PostgreSQL + pgvector on miss
+                      |
+       Rerank + source authorization + context construction
+                      |
+       Prompt registry -> compiled template cache
+                      |
+       Model gateway -> provider-native prompt prefix cache
+                      |   (stable approved instructions only)
+                      v
+       Fresh LLM generation -> response validation -> answer
+
+       L1: Caffeine (bounded process-local cache; MVP)
+       L2: Redis (optional distributed cache; later, if justified)
+       Truth: PostgreSQL / active source and policy revisions
+       Cross-cutting: TTL, request deadline, operation timeouts,
+       invalidation, isolation, single-flight, cost and telemetry
+```
+
+Cache-aside is the proposed default, using Spring caching abstractions where appropriate and explicit versioned keys and policy-aware facades for AI data. Caffeine provides a low-overhead local cache; Redis is optional for multi-instance shared caches, with separate deployment namespaces, credentials and bounded TTLs. Do not add Redis solely for a small single-instance portfolio. Session storage, authorization, durable budgets, approvals and knowledge records are not interchangeable with optional caches.
+
+Three distinct mechanisms must not be conflated:
+
+| Layer | Purpose |
+| --- | --- |
+| Application data cache | Reuse approved public retrieval candidates, embeddings of approved or curated inputs and immutable compiled templates |
+| Provider-native prompt cache | Reuse model processing of repeated stable prompt prefixes; still generates a new answer, and provider model/retention rules determine actual eligibility and cost |
+| Exact/semantic response cache | Reuse a prior answer; higher correctness and privacy risk. Exact FAQ reuse is optional P1; semantic final-answer caching remains disabled until evaluation justifies it |
+
+For provider prompt caching, arrange stable trusted instructions, response schemas and fixed approved tool definitions before variable audience/task overrides, session context, RAG evidence and user input, while maintaining instruction precedence and provider-specific message ordering. Persona-specific trusted static prefixes may be separately cached. Do not opt into caching private user data, uploaded job descriptions, conversation histories or revoked knowledge. Provider retention and data handling must be reviewed; disable optional caching or choose an approved provider when restrictions cannot be met. Never assume provider caching can be purged by clearing Redis.
+
+TTL is the maximum eligible lifetime of a cache record; operation timeout bounds how long a request waits, and an end-to-end deadline bounds total execution. All are configurable independently. A cache hit still requires authorization, active-version/source checks and output validation; TTL is not an access control. Knowledge revocation, prompt/model/policy changes and persona switches make affected entries ineligible immediately. Use version/epoch-based invalidation plus eviction; deny source-dependent answers if authoritative eligibility cannot be established.
+
+If an optional cache is slow/unavailable, bypass it within the remaining deadline and perform bounded live retrieval/generation. Never bypass authorization, budgets or other required controls. If a required dependency is unavailable, abstain or return a controlled unavailable response, preserving static portfolio navigation. Prevent stampedes with per-key single-flight and bounded concurrency. Monitor layer-specific hit/miss, expiry, eviction, latency, provider cached input tokens and actual cost. All values and key contracts are in [LLD §9.1](./LLD.md#91-cache-policy-and-deadline-design); baseline before claiming improvement.
+
 ## 12. Deployment and DevSecOps
 
 ```text
@@ -350,7 +402,7 @@ These are targets, not actual results or guarantees against all attacks. Test he
 | Phase | Architecture deliverable |
 | --- | --- |
 | P0a | Audit existing frontend/build, approved evidence, security boundaries and test fixtures |
-| P0b | Public chatbot, audience personalization, semantic RAG, grounded JD matching, quotas and fallback |
+| P0b | Public chatbot, audience personalization, semantic RAG, grounded JD matching, bounded caches, prompt caching when supported, deadlines, quotas and fallback |
 | P1a | Read-only MCP, prompt lab, evaluations and bounded technical workflows |
 | P1b | Private authenticated career workspace with approved job sources and owner-controlled actions |
 | P2 | Extract stable framework modules, optional multi-model adapters and deployment reference |
@@ -369,6 +421,8 @@ Keep existing React/Vite and GitHub Pages deployment intact; deploy Java backend
 | Career workspace | FR-15–17 | AC-14 | BR-11,12,14 |
 | Engagement / improvement | FR-18 | Owner-reviewed analytics tests | BR-13 |
 | Framework extension | FR-19–20 | Integration and provider contract tests | BR-15 |
+
+| Cache / deadline design | FR-21–23 | AC-18–21 | BR-07,08,09 |
 
 ## 16. Decisions, risks and next review
 
