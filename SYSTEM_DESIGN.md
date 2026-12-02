@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.0 — proposed design |
+| Version | 1.1 — audience personalization refinement |
 | Date | 2026-12-02 |
 | Status | Draft for architecture review; not implemented |
 | Business requirements | [BRD](./BRD.md) |
@@ -29,7 +29,7 @@ Existing repository package.json confirms React, TypeScript, Vite, React Router 
 ## 3. C4 Level 1 — system context and business outcome
 
 ```text
-Recruiter / HR     Technical manager / CTO      Client / Developer
+HR / Recruiter     Architect / Manager / CTO    Client / Other
       |                     |                           |
       +---------------------+---------------------------+
                             |
@@ -123,7 +123,7 @@ A shared process is an MVP compromise, not a hard isolation boundary. Public and
 | API ingress / security | Request limits, identity, sessions, quotas, correlation ID | Filter chain / defense in depth |
 | PublicChatFacade | Typed public use cases; no private data ports | Facade |
 | OwnerCareerFacade | Authenticated job, draft and publishing use cases | Facade |
-| PersonaContext | Presentation preferences, allowed depth, current intent | Builder / Strategy |
+| PersonaContext | Selected audience, optional explicit depth/style override, current question intent; never authorization | Builder / Strategy |
 | IntentRouter | Select Q&A, technical explanation, JD match or approved tool workflow | Router / Strategy |
 | WorkflowEngine | Bounded stages, deadlines, cancellation, approvals | State / Mediator |
 | RetrievalService | Authorized query rewriting, hybrid retrieval, evidence ranking | Strategy / Adapter |
@@ -143,13 +143,34 @@ Ports: ChatUseCase, CareerUseCase, KnowledgeAdminUseCase, ModelPort, EmbeddingPo
 | Persona | Retrieval emphasis | Output / next step |
 | --- | --- | --- |
 | RECRUITER | Skills, experience, approved resume | Concise evidence and interview/contact |
-| TECHNICAL_MANAGER | Architecture, implementation, trade-offs | Detailed case study and code |
+| TECHNICAL_MANAGER | Hands-on delivery, ownership, debugging, engineering decisions | Relevant projects and role discussion |
+| TECHNICAL_ARCHITECT | System design, alternatives, integration, design patterns, security, scalability and resilience | Architecture rationale, trade-offs and approved diagrams / case studies |
 | ENGINEERING_LEADER | Modernization, delivery, strategic impact | Architectural rationale and contact |
 | CLIENT | Business problem and relevant capabilities | Solution-oriented summary / enquiry |
 | DEVELOPER | Public code, AI labs, evaluation methodology | Implementation examples / GitHub |
 | GENERAL | Professional overview | Accessible navigation and contact |
 
-Role selection is optional; default GENERAL. Role and depth may change mid-chat without changing session identity or permissions. Clear prior persona-dependent summary on role switch or reconstruct from bounded message history. Never infer verified identity from a role choice.
+Role selection is optional; default GENERAL (UI label: Other / general visitor). Present seven human-readable choices: HR / recruiter, technical hiring manager / engineering manager, technical / solution architect, CTO / engineering leader, potential client, developer / AI enthusiast, and other / general visitor. Ask once when chat opens, show a compact current-role selector thereafter, support skip and switch without resetting the conversation. Do not collect name, employer or email for personalization. Role and depth may change mid-chat without changing session identity or permissions. Recompute persona-dependent context on role switch, preserving relevant conversation facts. Never infer verified identity from a role choice.
+
+### 6.1 Audience adaptation design
+
+Use one public assistant, common knowledge base, shared authorization and configurable audience response profiles. Do not provision a separate agent, model, dataset or permission set just because the visitor selects a role. Route workflows by question intent (e.g. JD comparison, architecture, implementation, consulting, general Q&A), not by audience alone.
+
+Response preference precedence: mandatory safety/factuality and authorization > explicit task/question and requested depth/style > selected audience defaults > general defaults. If no audience is selected, adapt to question intent without silently assigning a role. A technical query from HR remains technical; a concise request from an architect stays concise.
+
+| Audience strategy | Default response format | Example retrieval boost |
+| --- | --- | --- |
+| RECRUITER | Summary, relevant verified skills, role fit, links, optional interview CTA | Resume, experience, qualifications |
+| TECHNICAL_ARCHITECT | Context, architecture, design rationale, trade-offs, security/resilience, citations | Architecture, ADRs, design diagrams, integration and case studies |
+| TECHNICAL_MANAGER | Implementation, ownership, quality, delivery, project links | Project evidence, delivery and troubleshooting |
+| ENGINEERING_LEADER | Strategic context, risks, outcomes with evidence | Modernization strategy, impact, governance |
+| CLIENT | Business need, relevant capability, limitations and contact | Public solution use cases and outcomes |
+| DEVELOPER | Code, technical explanation, tests, reproducible examples | Public repositories and labs |
+| GENERAL | Plain-language overview, optional deeper detail | Broad public evidence |
+
+Suggested contract: AudienceProfile { persona, defaultDepth, tone, responseSections, retrievalBoosts, suggestedQuestions, nextActionHints }; ConversationPreferences { persona, explicitDepthOverride?, explicitStyleOverride? }; IntentContext { task, query, requiredEvidence }. These are application presentation values, not security claims. Keep authorization scope in a separately derived server-side context. On a role switch resolve profile and preferences again; do not reuse a persona-dependent answer cache across roles. Explicit overrides remain until changed or reset.
+
+Acceptance: evaluate identical questions across HR, architect and client for factual consistency, appropriate jargon, evidence relevance, depth and useful next actions. Also test HR asking for code, architect asking for a concise response, skipped selection, role switch and cross-role access denial. Use semantic relevance first and soft audience boosts second; never discard strong evidence merely because it lacks a matching audience tag.
 
 ```text
 Select / skip role -> suggested questions -> user question
@@ -197,7 +218,8 @@ Initial experiment: vector-only vs full-text vs hybrid vs role-aware rerank; com
 
 ```text
 Trusted base policy / response schema
-    + Persona template (tone, depth, priorities)
+    + Audience profile template (tone, depth, response sections, priorities)
+    + explicit task/depth preferences overriding audience defaults
     + Task template (Q&A, technical explanation, JD match)
     + bounded session context
     + delimited untrusted evidence with source IDs
@@ -286,7 +308,7 @@ JSON over HTTPS; version API independently of prompts. Public session token is h
 | Method / path | Auth | Purpose |
 | --- | --- | --- |
 | POST /api/v1/public/sessions | Anonymous, rate limited | Create isolated session |
-| PATCH /api/v1/public/sessions/current/preferences | Public session | Change persona and depth |
+| PATCH /api/v1/public/sessions/current/preferences | Public session | Change persona, optional depth/style override, or reset to audience defaults; never change permissions |
 | POST /api/v1/public/chat | Public session | Q&A or approved intent routing |
 | POST /api/v1/public/jd-assessments | Public session | Transient JD comparison |
 | DELETE /api/v1/public/sessions/current | Public session | Revoke session, clear conversation |
@@ -471,7 +493,7 @@ This is a proposal, not a listing of existing backend files. Avoid conflicts wit
 
 | Design area | PRD FR | PRD acceptance | BRD |
 | --- | --- | --- | --- |
-| Existing UI / persona / sessions | FR-01–03, FR-07 | AC-01,02,05,09,11 | BR-01,02,05 |
+| Existing UI / persona / sessions | FR-01–03, FR-07 | AC-01,02,05,09,11,16,17 | BR-01,02,05 |
 | Semantic retrieval / grounded responses | FR-04–05, FR-11 | AC-03,04,13 | BR-02,04,06 |
 | JD matching | FR-06 | AC-10 | BR-03 |
 | Prompts / evaluations | FR-08–09, FR-14 | AC-12,15 | BR-04,09,10 |
