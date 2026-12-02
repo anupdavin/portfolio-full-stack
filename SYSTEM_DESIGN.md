@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.1 — audience personalization refinement |
+| Version | 1.2 — RAG and vector database design |
 | Date | 2026-12-02 |
 | Status | Draft for architecture review; not implemented |
 | Business requirements | [BRD](./BRD.md) |
@@ -214,6 +214,225 @@ Use stable source and revision identifiers. Only allow vetted import paths; do n
 
 Initial experiment: vector-only vs full-text vs hybrid vs role-aware rerank; compare recall@5, nDCG/MRR, grounding, latency and cost per answer. Candidate count, top-k, chunk size, embedding model and confidence thresholds remain configurable pending evaluation. Embedding dimensions and distance metric must match the chosen model/index; migration requires versioned re-embedding and validation.
 
+### 7.3 Dedicated vector database architecture
+
+PostgreSQL + pgvector is the proposed vector database for the initial portfolio. Keep approved source records, revision metadata, chunk text, embeddings and full-text search in the same transactional data platform. The vector database retrieves relevant evidence; it does not generate answers, grant authorization or establish whether a claim is true. RAG is the larger retrieval, context assembly, generation and validation pipeline.
+
+```text
+OFFLINE KNOWLEDGE INGESTION
+===========================
+Approved resume / skills / projects / architecture / GitHub / AI labs
+                          |
+               Source registry + owner approval
+                          |
+             Parse / sanitize / normalize / hash
+                          |
+             Section-aware semantic chunking
+                          |
+            Enrich metadata + source provenance
+                          |
+                 Embedding model adapter
+                          |
+                  Validate model/dimension
+                          |
+                          v
++----------------------------------------------------------+
+| PostgreSQL + pgvector (PUBLIC approved corpus)           |
+|                                                          |
+| Source + SourceRevision --> KnowledgeChunk               |
+|                                     |                    |
+|              +----------------------+----------------+   |
+|              |                      |                |   |
+|       ChunkEmbedding         Full-text index    Metadata |
+|       vector(dim)            tsvector / GIN     B-tree   |
+|       exact / HNSW           keyword ranking   filters   |
++-----------------------------+----------------------------+
+                              |
+ONLINE RAG RETRIEVAL           |
+====================          |
+Visitor question + selected audience + requested detail
+             |
+     Identity / authorization / quota
+             |
+     Intent + search query construction
+             |
+       +-----+-------------------------+
+       |                               |
+Query embedding                 Keyword query
+       |                               |
+Vector similarity               Full-text search
+       |                               |
+       +-------------+-----------------+
+                     |
+             Rank fusion (RRF)
+                     |
+       Semantic + audience-aware reranking
+                     |
+        Source eligibility revalidation
+                     |
+         Top evidence + bounded context
+                     |
+      Base prompt + audience/task prompt
+                     |
+                 LLM gateway
+                     |
+     Claim grounding + citation validation
+                     |
+            Tailored, cited response
+
+PRIVATE corpus: separate database credentials, retrieval
+ports and storage boundary; inaccessible to public sessions.
+```
+
+**Database selection rationale**
+
+| Option | Strength | Decision |
+| --- | --- | --- |
+| PostgreSQL + pgvector | Relational source/revision lifecycle, vector retrieval and keyword search together | Proposed MVP baseline |
+| Qdrant / other dedicated vector service | Specialized vector workloads and independently scalable retrieval | Evaluate only if measured demand warrants |
+| Managed vector service | Reduced database operations burden | Evaluate hosting, privacy and recurring cost |
+| In-memory/browser index | Useful for offline demos with already-public data | Not the authoritative server-side knowledge store |
+
+Start with exact vector search for the small portfolio corpus, establishing a quality baseline without approximate index tuning. Add HNSW (approximate nearest-neighbor graph index) only when measured latency or data volume justifies it; compare recall and filtered-search behavior against exact search. IVFFlat is an alternative to benchmark rather than a required second index. PostgreSQL GIN supports the full-text index and B-tree indexes support frequent metadata predicates. No particular vector database or paid provider is mandated by the business goals.
+
+### 7.4 Knowledge ingestion, chunking and embeddings
+
+| Source type | Chunking / metadata strategy |
+| --- | --- |
+| Resume / professional experience | Separate employment roles, skills, responsibilities and verified achievements; preserve date and source section |
+| Architecture case studies | Keep problem, constraints, decisions, alternatives and outcomes linked; retain approved diagram reference |
+| Public GitHub repositories | Allowlisted README/design docs and relevant public code; preserve path, commit/revision and heading |
+| Certifications / skills | Small factual entries with verification status, dates and evidence URL |
+| AI labs / evaluations | Versioned experiment method, dataset description, measured result and limitations; distinguish simulations |
+| Client-facing capability descriptions | Business problem, relevant evidence, scope and limitations; no unapproved commercial promises |
+
+Suggested experiment baseline: target 300–600 tokens per prose chunk, 50–100 tokens overlap only where needed, with section-aware boundaries and smaller factual chunks. These are starting values, not validated limits. Avoid splitting code blocks or separating a claim from its caveats. Retain heading/parent IDs for neighboring context where authorized. Use normalized content hashes to avoid duplicate work; updates produce immutable source revisions.
+
+Embedding model and generation model are independent. Use an EmbeddingPort with provider, model ID, version, dimension, distance metric and normalization policy. Use compatible query/document encoders from the same configured model family. Never compare vectors from incompatible model spaces. No embedding provider/dimension is selected yet. Batch ingestion with bounded retries; reject zero, malformed or dimension-mismatched vectors. Cache only by content hash, model version and authorized corpus. Do not ingest visitor conversations or job descriptions automatically. Owner reviews source and provider data-handling terms before any content leaves the application boundary.
+
+Re-embedding: build a new model-version index or physical table, verify retrieval quality and completeness, atomically switch active index generation, retire old artifacts per retention policy. Revoke access to withdrawn sources immediately across all index generations and caches; do not wait for physical cleanup.
+
+### 7.5 Vector storage schema and retrieval contracts
+
+```text
+Source (source_id)
+   1 --- N SourceRevision (revision_id, state, active, hash)
+                1 --- N KnowledgeChunk (chunk_id, ordinal, text,
+                        heading, topic, skills, persona_tags,
+                        evidence_status, source_span, content_hash)
+                              1 --- N ChunkEmbedding
+                                      (chunk_id, model_version,
+                                       embedding, created_at)
+
+EmbeddingModelConfig (model_version, provider, model_id,
+                      dimension, metric, active_generation)
+IngestionJob (job_id, revision_id, status, attempts, error_code)
+```
+
+Use unique (revision_id, ordinal) and (chunk_id, model_version) keys; foreign keys; model-specific vector dimensionality and compatible indexes. One active approved revision per source. Store searchable text separately from vectors; citations reference immutable approved revision IDs and canonical URLs, not embedding IDs. Search metadata contains public-safe tags and evidence quality, not private salary, identities or permissions inferred from persona.
+
+Illustrative SQL below assumes an example 768-dimensional embedding model and cosine distance. Replace 768 and model configuration together before implementing; this is not an approved database migration. Named parameters are bound by the server. A physical public serving corpus/table contains only approved public data and uses a separate read-only runtime database role; additionally apply active source checks. The owner ingestion credential is separate.
+
+```sql
+-- Provision extension with a migration/admin role.
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- Illustrative public serving table; one embedding generation.
+CREATE TABLE public_search_chunk (
+    chunk_id uuid PRIMARY KEY,
+    source_revision_id uuid NOT NULL,
+    source_url text NOT NULL,
+    content text NOT NULL,
+    persona_tags text[] NOT NULL DEFAULT '{}',
+    evidence_status text NOT NULL,
+    active boolean NOT NULL DEFAULT false,
+    embedding_model_version text NOT NULL,
+    embedding vector(768) NOT NULL,
+    search_tsv tsvector GENERATED ALWAYS AS
+      (to_tsvector('english', content)) STORED
+);
+CREATE INDEX public_chunk_fts
+    ON public_search_chunk USING gin(search_tsv);
+CREATE INDEX public_chunk_active_model
+    ON public_search_chunk(active, embedding_model_version);
+-- Optional AFTER exact-search benchmark:
+-- CREATE INDEX public_chunk_hnsw ON public_search_chunk
+--     USING hnsw (embedding vector_cosine_ops);
+
+-- Vector candidates: cosine distance (smaller is closer).
+SELECT chunk_id, source_revision_id, content,
+       embedding <=> CAST(:query_embedding AS vector(768)) AS distance
+FROM public_search_chunk
+WHERE active = true
+  AND embedding_model_version = :active_model_version
+ORDER BY embedding <=> CAST(:query_embedding AS vector(768))
+LIMIT :candidate_limit;
+
+-- Keyword candidates from the same eligible generation.
+SELECT chunk_id, source_revision_id, content,
+       ts_rank_cd(search_tsv, websearch_to_tsquery('english', :query)) AS rank
+FROM public_search_chunk
+WHERE active = true
+  AND embedding_model_version = :active_model_version
+  AND search_tsv @@ websearch_to_tsquery('english', :query)
+ORDER BY rank DESC, chunk_id
+LIMIT :candidate_limit;
+```
+
+The sample serving-table schema is intentionally simplified; the production design must link to authoritative source/revision metadata and enforce eligibility transactionally. Run both searches against the same active corpus snapshot; confirm current approval before returning citations. Approximate indexes can return fewer eligible candidates under selective filters; benchmark against exact filtered retrieval and tune supported scan settings or fall back to exact. Never relax access checks to improve recall.
+
+Proposed ports (Java-like contracts, not compiled code):
+
+```java
+interface EmbeddingPort {
+    EmbeddingVector embed(SearchText text, EmbeddingModelId model);
+}
+interface PublicRetrievalPort {
+    List<EvidenceCandidate> search(AuthorizedPublicQuery query);
+}
+interface EvidenceReranker {
+    List<RankedEvidence> rank(
+        List<EvidenceCandidate> candidates, AudienceContext audience);
+}
+interface KnowledgePublisher {
+    PublishedRevision publish(ApprovedSourceRevision revision);
+    void revoke(SourceRevisionId revision);
+}
+```
+
+Authorization context is server-created; the public controller cannot supply private scope, and a persona is not a permission. Provide separate private retrieval interfaces and credentials. Start with PostgreSQL adapter; keep an interchangeable vector storage abstraction to avoid coupling domain use cases to SQL or a particular vendor.
+
+### 7.6 Role-aware semantic retrieval example
+
+Common question: "Has this engineer moved legacy applications to modern platforms?"
+
+| Stage | HR / recruiter | Technical / solution architect | Potential client |
+| --- | --- | --- | --- |
+| Semantic query | Same underlying modernization intent | Same underlying modernization intent | Same underlying modernization intent |
+| Candidate corpus | Shared approved professional evidence | Shared approved professional evidence | Shared approved professional evidence |
+| Soft reranking | Experience, skills and verified role fit | Design choices, migration case study, security, trade-offs | Business need, capabilities, supported impact |
+| Context/prompt | Concise, accessible | Technical depth and architecture rationale | Business-oriented explanation and realistic scope |
+| Response | Cited career summary | Cited architectural analysis | Cited capabilities and enquiry option |
+
+The question and explicit depth override take precedence over the audience default. No evidence is discarded simply because the persona tag differs. Do not treat vector distance as truth, confidence percentage or job-fit score. Exact terms (e.g. Java 21, OAuth2, MCP) benefit from the keyword path while paraphrases benefit from vector retrieval. RRF combines rank positions rather than uncalibrated raw vector and text scores. Optional reranker improves relevance only if benchmarked.
+
+### 7.7 RAG evaluation, operations and release criteria
+
+| Check | Method |
+| --- | --- |
+| Retrieval quality | Human-labeled queries across HR, architect, manager, CTO, client, developer and general; recall@5 target >=85%, plus precision@k and nDCG/MRR |
+| Reranking value | Compare vector-only, full-text, hybrid and hybrid+persona ranking using same held-out set |
+| Grounding | >=95% human-reviewed factual claims supported; 100% emitted citations resolve to approved sources |
+| Role personalization | Same-question cross-persona comparison, explicit override and skip tests; >=90% persona/task relevance |
+| Security | Zero observed critical leakage in defined regression suite; test withdrawn sources, malicious retrieved text, cross-session/owner isolation |
+| Index quality | Embedding version/dimension, active revision consistency, duplicate chunk rate, stale-source and reindex recovery tests |
+| Performance/cost | Measure p50/p95 retrieval and end-to-end latency, candidate count, embedding/model token cost, index size and resource use |
+| Failure behavior | Empty/weak/conflicting results -> grounded abstention; provider/index outage -> bounded retry/fallback; never generate unsupported facts |
+
+Targets are inherited from the PRD and remain provisional, not results. Trace retrieval strategy, active embedding/index version, selected source IDs, timing and validation decisions without raw visitor queries by default. Expose only sanitized benchmark summaries to the public AI engineering lab. Publish owner-approved source updates through staging, smoke tests and atomic activation; preserve rollback only for still-authorized revisions. Document backup/restore, version migration, revocation and deletion verification.
+
+Technical references: [pgvector documentation](https://github.com/pgvector/pgvector), [PostgreSQL text-search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html), [PostgreSQL text-search controls](https://www.postgresql.org/docs/current/textsearch-controls.html).
+
 ## 8. Prompt, context and model engineering
 
 ```text
@@ -354,6 +573,8 @@ Response states: ANSWERED, INSUFFICIENT_EVIDENCE, BLOCKED, UNAVAILABLE. Next act
 ```text
 PUBLIC DATA STORE
 Source 1 ---- N SourceRevision 1 ---- N KnowledgeChunk
+KnowledgeChunk 1 ---- N ChunkEmbedding (per model version)
+EmbeddingModelConfig / IngestionJob
 PublicSession 1 ---- N Message (bounded retention)
 PromptVersion 1 ---- N EvaluationRun 1 ---- N EvaluationResult
 PublishedEvaluationSummary
@@ -369,7 +590,10 @@ PrivateSource 1 ---- N PrivateSourceRevision 1 ---- N PrivateChunk
 | Entity | Key fields / constraints |
 | --- | --- |
 | SourceRevision | source_id, revision, canonical_url, content_hash, visibility, approval_state, verified_at, active; unique source/revision; one active revision per source |
-| KnowledgeChunk | chunk_id, source_revision_id, text, topics, technologies, persona tags, evidence status, embedding model/version, vector, search_tsv |
+| KnowledgeChunk | chunk_id, source_revision_id, ordinal, heading, text, content hash, topics, technologies, persona tags, evidence status, source span, search_tsv |
+| ChunkEmbedding | chunk_id, model version, vector (model-specific dimension), created_at; unique chunk/model |
+| EmbeddingModelConfig | provider, model ID/version, dimensions, metric, active generation |
+| IngestionJob | revision ID, status, bounded attempts, error code; no raw secrets |
 | PublicSession | hashed token, persona, depth, created_at, expires_at, revoked_at; no identity elevation |
 | Message | session_id, sequence, sender, bounded content, expires_at; server enforces session ownership |
 | EvaluationRun | dataset/prompt/model/index versions, metrics, timestamps, release status |
