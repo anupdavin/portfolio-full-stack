@@ -3,8 +3,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.1 — audience personalization refinement |
-| Date | 2026-12-02 |
+| Version | 1.2 — rollout and business acceptance |
+| Date | 2026-12-04 |
 | Status | Proposed |
 | Business sponsor / owner | Portfolio owner |
 | Existing portfolio | [Live website](https://anupdavin.github.io/portfolio-full-stack/) |
@@ -289,8 +289,8 @@ No vendor pricing or approved monetary budget has been established in this BRD. 
 | Milestone | Business deliverable | Exit / decision gate |
 | --- | --- | --- |
 | M0 — Business alignment | Confirm objectives, persona scope, baseline and approved public content | Owner reviews BRD and aligned PRD |
-| M1 — Foundation | Reliable existing portfolio, clear positioning, approved evidence and contact routes | Content review, usable static experience and baseline tracking |
-| M2 — Recruiter MVP | Role-aware chatbot, semantic RAG, JD assessment and relevant next actions | Must requirements pass; quality, privacy, budget and security gates satisfied |
+| M1 — Foundation and internal pilot | Reliable portfolio, verified contact routes and a fixture-only audience selector for review | Owner approves the initial public evidence and contact wording; mobile and keyboard review passed; no public chatbot cutover |
+| M2 — Recruiter MVP | Deploy the role-aware Q&A experience with grounded citations, JD assessment and relevant next actions | Ship only after all P0 gates pass; verify that a backend outage leaves the static portfolio and contact routes usable |
 | M3 — AI engineering proof | Public-safe prompt/evaluation, RAG, MCP and workflow demonstrations | Reproducible evidence and documented limitations |
 | M4 — Private career workflow | Opportunity discovery, tailoring, application tracking and interview preparation | Owner-only access, approved data sources and human approval controls |
 | M5 — Value review and extension | Assess recruitment outcomes, costs and reusable framework potential | Continue, adjust, simplify or defer based on evidence |
@@ -358,7 +358,9 @@ Initial business release can be approved when:
 - Operating budget, retention rules, owner responsibilities and monitoring are approved.
 - Baseline measurement and a review cadence are established.
 
-A product release is not the same as achievement of the business outcome. Career success is measured separately through qualified interviews and offers.
+The owner reviews claims in the existing chatbot FAQ and public chat corpus before reusing them. Claims without approved evidence, including availability, eligibility and numerical delivery claims, must not be used by the new assistant or its fallback. The [implementation handoff](./IMPLEMENTATION_HANDOFF.md) separates this review from backend development.
+
+A click on a contact button is an intent signal, not a received enquiry, scheduled interview or job offer. Record actual outcomes separately through owner-confirmed records; keep case-level hiring details private. Compare equivalent baseline and post-release periods, record the sample sizes and mark results inconclusive when traffic is too low to interpret.
 
 | Sign-off item | Owner | Status |
 | --- | --- | --- |
