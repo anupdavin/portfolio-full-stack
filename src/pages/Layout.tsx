@@ -3,6 +3,27 @@ import { Outlet } from 'react-router-dom'
 import ChatWidget from '@/components/ChatWidget'
 
 export default function Layout({ children }: { children?: React.ReactNode }) {
+  if (import.meta.env.MODE === 'pilot' &&
+    new URLSearchParams(window.location.search).get('portfolioPilot') === '1') {
+    return (
+      <div className="min-h-screen bg-gray-950 font-sans text-gray-100">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-white focus:p-3 focus:text-gray-950">Skip to content</a>
+        <header className="border-b border-gray-800">
+          <nav aria-label="Portfolio navigation" className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 px-5 sm:px-8">
+            <a href="#hero" className="mr-auto inline-flex min-h-11 items-center font-semibold text-white hover:text-green-300">Anup Davin</a>
+            <a href="#java-modernization-preview" className="inline-flex min-h-11 items-center text-sm text-gray-200 hover:text-green-300">Case study</a>
+            <a href="#contact" className="inline-flex min-h-11 items-center text-sm text-gray-200 hover:text-green-300">Contact</a>
+          </nav>
+        </header>
+        <main id="main-content" tabIndex={-1}>
+          {children}
+          <Outlet />
+        </main>
+        <footer className="mx-auto flex max-w-5xl justify-end px-5 pb-8 sm:px-8"><ChatWidget /></footer>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-black text-green-400 font-mono overflow-x-hidden">
       <div className="fixed inset-0 z-0 opacity-10">

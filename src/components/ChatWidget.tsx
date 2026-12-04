@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import PortfolioAudiencePilot, { PilotLauncherIcon } from './PortfolioAudiencePilot'
 import { rankBySimilarity } from '@/lib/embeddings'
 import { generateAnswer } from '@/lib/generator'
 import type { ChatDoc } from '@/chat/index.d'
@@ -59,8 +60,7 @@ function safetyFilter(s: string): boolean {
   return !forbidden.some((re) => re.test(s))
 }
 
-export default function ChatWidget() {
-  const [open, setOpen] = useState(false)
+function LegacyChatPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [loading, setLoading] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([
@@ -152,36 +152,11 @@ export default function ChatWidget() {
 
   return (
     <div>
-      {/* Chat Toggle Button */}
-      <motion.button
-        onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-6 right-6 z-50 rounded-full p-4 bg-green-600 text-black font-bold shadow-lg hover:bg-green-500 transition-all duration-300"
-        whileHover={{ scale: 1.1, boxShadow: '0 0 25px rgba(34, 197, 94, 0.5)' }}
-        whileTap={{ scale: 0.9 }}
-        style={{ boxShadow: '0 0 15px rgba(34, 197, 94, 0.3)' }}
-      >
-        <AnimatePresence mode="wait">
-          {open ? (
-            <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
-              <X className="w-6 h-6" />
-            </motion.div>
-          ) : (
-            <motion.div key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} className="relative">
-              <MessageCircle className="w-6 h-6" />
-              <motion.span 
-                className="absolute -top-1 -right-1 w-3 h-3 bg-yellow-400 rounded-full"
-                animate={{ scale: [1, 1.2, 1] }}
-                transition={{ repeat: Infinity, duration: 2 }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.button>
-
       {/* Chat Panel */}
       <AnimatePresence>
         {open && (
           <motion.div
+            id="portfolio-chat-panel"
             initial={{ opacity: 0, scale: 0.8, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
@@ -210,7 +185,8 @@ export default function ChatWidget() {
                   </div>
                 </div>
                 <button
-                  onClick={() => setOpen(false)}
+                  onClick={onClose}
+                  aria-label="Close chat panel"
                   className="text-gray-400 hover:text-white transition-colors p-1 hover:bg-gray-800 rounded"
                 >
                   <X className="w-5 h-5" />
@@ -340,3 +316,59 @@ export default function ChatWidget() {
   )
 }
 
+
+
+export default function ChatWidget() {
+  const [open, setOpen] = useState(false)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  // An ordinary production build cannot enable the pilot, even with this query.
+  const pilot = import.meta.env.MODE === 'pilot' &&
+    new URLSearchParams(window.location.search).get('portfolioPilot') === '1'
+
+  function closePanel() {
+    setOpen(false)
+    launcherRef.current?.focus()
+  }
+
+  return (
+    <div>
+      {/* Chat Toggle Button */}
+      <motion.button
+        ref={launcherRef}
+        type="button"
+        aria-label={open ? 'Close portfolio assistant' : 'Open portfolio assistant'}
+        aria-expanded={open}
+        aria-controls={open ? 'portfolio-chat-panel' : undefined}
+        onClick={() => setOpen((v) => !v)}
+        className={pilot
+          ? 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-green-400/40 px-3 py-2 text-sm font-semibold text-green-200 hover:bg-green-400/10 focus-visible:outline-2 focus-visible:outline-green-300'
+          : 'fixed bottom-6 right-6 z-50 rounded-full p-4 bg-green-600 text-black font-bold shadow-lg hover:bg-green-500 transition-all duration-300'}
+        whileHover={pilot ? undefined : { scale: 1.1, boxShadow: '0 0 25px rgba(34, 197, 94, 0.5)' }}
+        whileTap={pilot ? undefined : { scale: 0.9 }}
+        style={pilot ? undefined : { boxShadow: '0 0 15px rgba(34, 197, 94, 0.3)' }}
+      >
+        {pilot ? <><PilotLauncherIcon open={open} /><span>Try the assistant demo</span></> : (
+          <AnimatePresence mode="wait">
+            {open ? (
+              <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
+                <X className="w-6 h-6" />
+              </motion.div>
+            ) : (
+              <motion.div key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} className="relative">
+                <MessageCircle className="w-6 h-6" />
+                <motion.span
+                  className="absolute -top-1 -right-1 w-3 h-3 bg-yellow-400 rounded-full"
+                  animate={{ scale: [1, 1.2, 1] }}
+                  transition={{ repeat: Infinity, duration: 2 }}
+                />
+              </motion.div>
+          )}
+        </AnimatePresence>
+        )}
+      </motion.button>
+      {pilot
+        ? <PortfolioAudiencePilot open={open} onClose={closePanel} />
+        : <LegacyChatPanel open={open} onClose={closePanel} />}
+    </div>
+  )
+}
