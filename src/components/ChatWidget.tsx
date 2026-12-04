@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import PortfolioAudiencePilot from './PortfolioAudiencePilot'
+import PortfolioAudiencePilot, { PilotLauncherIcon } from './PortfolioAudiencePilot'
 import { rankBySimilarity } from '@/lib/embeddings'
 import { generateAnswer } from '@/lib/generator'
 import type { ChatDoc } from '@/chat/index.d'
@@ -341,26 +341,28 @@ export default function ChatWidget() {
         aria-controls={open ? 'portfolio-chat-panel' : undefined}
         onClick={() => setOpen((v) => !v)}
         className="fixed bottom-6 right-6 z-50 rounded-full p-4 bg-green-600 text-black font-bold shadow-lg hover:bg-green-500 transition-all duration-300"
-        whileHover={{ scale: 1.1, boxShadow: '0 0 25px rgba(34, 197, 94, 0.5)' }}
-        whileTap={{ scale: 0.9 }}
+        whileHover={pilot ? undefined : { scale: 1.1, boxShadow: '0 0 25px rgba(34, 197, 94, 0.5)' }}
+        whileTap={pilot ? undefined : { scale: 0.9 }}
         style={{ boxShadow: '0 0 15px rgba(34, 197, 94, 0.3)' }}
       >
-        <AnimatePresence mode="wait">
-          {open ? (
-            <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
-              <X className="w-6 h-6" />
-            </motion.div>
-          ) : (
-            <motion.div key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} className="relative">
-              <MessageCircle className="w-6 h-6" />
-              <motion.span
-                className="absolute -top-1 -right-1 w-3 h-3 bg-yellow-400 rounded-full"
-                animate={{ scale: [1, 1.2, 1] }}
-                transition={{ repeat: Infinity, duration: 2 }}
-              />
-            </motion.div>
+        {pilot ? <PilotLauncherIcon open={open} /> : (
+          <AnimatePresence mode="wait">
+            {open ? (
+              <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
+                <X className="w-6 h-6" />
+              </motion.div>
+            ) : (
+              <motion.div key="chat" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} className="relative">
+                <MessageCircle className="w-6 h-6" />
+                <motion.span
+                  className="absolute -top-1 -right-1 w-3 h-3 bg-yellow-400 rounded-full"
+                  animate={{ scale: [1, 1.2, 1] }}
+                  transition={{ repeat: Infinity, duration: 2 }}
+                />
+              </motion.div>
           )}
         </AnimatePresence>
+        )}
       </motion.button>
       {pilot
         ? <PortfolioAudiencePilot open={open} onClose={closePanel} />
