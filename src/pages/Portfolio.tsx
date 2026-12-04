@@ -5,6 +5,7 @@ import TechStack from '@/components/portfolio/TechStack'
 import ProjectsShowcase from '@/components/portfolio/ProjectsShowcase'
 import ExperienceTimeline from '@/components/portfolio/ExperienceTimeline'
 import ContactTerminal from '@/components/portfolio/ContactTerminal'
+import RecruiterPreview from '@/components/portfolio/RecruiterPreview'
 import { Github, Linkedin } from 'lucide-react'
 
 export default function Portfolio(){
@@ -21,6 +22,9 @@ export default function Portfolio(){
 
   return (
     <div className="min-h-screen bg-black text-green-400">
+      {import.meta.env.MODE === 'pilot' &&
+        new URLSearchParams(window.location.search).get('portfolioPilot') === '1' && <RecruiterPreview />}
+
       <section id="hero" ref={(el) => { sectionRefs.current.hero = el }} className="min-h-screen flex items-center justify-center relative overflow-hidden">
         <TerminalHero />
       </section>
