@@ -108,15 +108,13 @@ export default function ContactTerminal(){
           WhatsApp (Fastest)
         </motion.a>
         <motion.a 
-          href="https://calendly.com"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="mailto:davinanup@gmail.com?subject=Schedule%20a%20call%20from%20my%20portfolio"
           whileHover={{ scale: 1.05, y: -2 }}
           whileTap={{ scale: 0.95 }}
           className="flex items-center gap-2 border-2 border-blue-400 text-blue-400 hover:bg-blue-400 hover:text-black font-bold px-6 py-3 rounded-lg transition-colors"
         >
           <Calendar className="w-5 h-5" />
-          Schedule a Call
+          Request a Call by Email
         </motion.a>
         <motion.a 
           href="mailto:davinanup@gmail.com?subject=Project%20Inquiry%20from%20Portfolio"
