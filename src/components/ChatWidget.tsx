@@ -340,12 +340,14 @@ export default function ChatWidget() {
         aria-expanded={open}
         aria-controls={open ? 'portfolio-chat-panel' : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-6 right-6 z-50 rounded-full p-4 bg-green-600 text-black font-bold shadow-lg hover:bg-green-500 transition-all duration-300"
+        className={pilot
+          ? 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-green-400/40 px-3 py-2 text-sm font-semibold text-green-200 hover:bg-green-400/10 focus-visible:outline-2 focus-visible:outline-green-300'
+          : 'fixed bottom-6 right-6 z-50 rounded-full p-4 bg-green-600 text-black font-bold shadow-lg hover:bg-green-500 transition-all duration-300'}
         whileHover={pilot ? undefined : { scale: 1.1, boxShadow: '0 0 25px rgba(34, 197, 94, 0.5)' }}
         whileTap={pilot ? undefined : { scale: 0.9 }}
-        style={{ boxShadow: '0 0 15px rgba(34, 197, 94, 0.3)' }}
+        style={pilot ? undefined : { boxShadow: '0 0 15px rgba(34, 197, 94, 0.3)' }}
       >
-        {pilot ? <PilotLauncherIcon open={open} /> : (
+        {pilot ? <><PilotLauncherIcon open={open} /><span>Try the assistant demo</span></> : (
           <AnimatePresence mode="wait">
             {open ? (
               <motion.div key="close" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>

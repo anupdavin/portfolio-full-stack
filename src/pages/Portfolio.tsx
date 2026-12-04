@@ -20,11 +20,13 @@ export default function Portfolio(){
     return () => observer.disconnect()
   }, [])
 
+  if (import.meta.env.MODE === 'pilot' &&
+    new URLSearchParams(window.location.search).get('portfolioPilot') === '1') {
+    return <RecruiterPreview />
+  }
+
   return (
     <div className="min-h-screen bg-black text-green-400">
-      {import.meta.env.MODE === 'pilot' &&
-        new URLSearchParams(window.location.search).get('portfolioPilot') === '1' && <RecruiterPreview />}
-
       <section id="hero" ref={(el) => { sectionRefs.current.hero = el }} className="min-h-screen flex items-center justify-center relative overflow-hidden">
         <TerminalHero />
       </section>
