@@ -29,6 +29,7 @@ Read the [business sign-off](./BRD.md#17-business-acceptance-and-sign-off), [acc
 2. Preview the build at `/portfolio-full-stack/`. On desktop and narrow mobile viewports, check one launcher, role-specific starter questions, role switching, skip to General, reset, focus and keyboard use. Confirm site navigation and approved contact links remain usable.
 3. In the opt-in pilot, inspect the browser network log and confirm no request to the legacy chat index, model assets or a backend API. With the pilot disabled, confirm normal site navigation and no pilot UI.
 4. Record the base SHA, commands, results and known limits in the implementation PR. A second reviewer should be able to reproduce AC-22 and AC-23 from the PR without access to private data.
+5. Reuse the [contact-link verification in PR #3](https://github.com/anupdavin/portfolio-full-stack/pull/3) as a non-AI regression checklist. Its Node 20 build and Chromium desktop/mobile smoke checks passed; the base and head had the same 16 lint errors. Re-run the comparison at the W1 application base rather than assuming that count is current or treating lint as green. Use a redacted test mail handler and assert the target/subject without sending a message. Keep the existing site checks separate from AI pilot assertions and report both.
 
 ## Release gates after W1
 
