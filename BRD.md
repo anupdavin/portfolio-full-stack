@@ -3,8 +3,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.1 — audience personalization refinement |
-| Date | 2026-12-02 |
+| Version | 1.3 — recruiter discovery and SEO |
+| Date | 2026-12-04 |
 | Status | Proposed |
 | Business sponsor / owner | Portfolio owner |
 | Existing portfolio | [Live website](https://anupdavin.github.io/portfolio-full-stack/) |
@@ -19,6 +19,8 @@ The AI chatbot is a personalized interface through which recruiters, hiring mana
 
 **Primary business outcome:** secure an acceptable remote employment offer. **Secondary outcomes:** strengthen professional credibility, improve job application and interview effectiveness, generate qualified consulting enquiries and develop reusable engineering assets.
 
+**Delivery priority:** make the profile, one approved case study and direct contact easy to find and use without AI. Search should lead to useful evidence and qualified conversations, not merely more clicks. Release the static foundation independently of the AI MVP after approval.
+
 The product does not guarantee employment or income. Business impact must be measured and investment adjusted accordingly.
 
 ## 2. Business background and problem statement
@@ -27,6 +29,7 @@ The owner has an established enterprise engineering background spanning Java ful
 
 | Current business challenge | Desired business outcome |
 | --- | --- |
+| Search visitors need a clear, credible result for the candidate's name or expertise | Recruiters can discover an approved profile and relevant case study, then reach a real contact route without chat |
 | Static portfolio requires visitors to manually interpret experience | Faster access to relevant, understandable evidence |
 | Different audiences require different levels of technical detail | Personalized visitor journeys without changing verified facts |
 | Recruiters may describe business needs rather than technical keywords | Natural-language discovery of semantically related experience |
@@ -102,6 +105,7 @@ The technology is an enabler. A feature that cannot reasonably improve professio
 | BO-05 | Build trust in accurate, secure professional interactions | High | Verified evidence, quality checks and security acceptance |
 | BO-06 | Create reusable AI engineering assets and potential consulting opportunities | Secondary | Reusable components, qualified enquiries and documented use cases |
 | BO-07 | Maintain an economically sustainable portfolio and career initiative | High | Approved spend ceiling, operating cost and periodic value review |
+| BO-08 | Improve qualified organic discovery for remote senior Java and platform roles | High | Approved entry pages are indexable; search impressions/clicks and owner-confirmed contacts are reviewed as separate signals |
 
 Detailed compensation expectations, geographic preferences, job application records and personal finances belong in private owner-controlled settings, not this public repository.
 
@@ -146,7 +150,7 @@ The owner is initially accountable for content verification, budget, release app
 
 ## 7. Business requirements
 
-Priorities: Must = essential to initial business release; Should = subsequent value-delivery priority; Could = optional expansion.
+Priorities: Must = essential to the applicable milestone; Should = subsequent value-delivery priority; Could = optional expansion. The public static milestone requires BR-01, BR-04–07 and BR-16. AI-specific requirements gate the later AI release; they do not block a static-only release.
 
 | ID | Priority | Business requirement | Business acceptance |
 | --- | --- | --- | --- |
@@ -165,12 +169,13 @@ Priorities: Must = essential to initial business release; Should = subsequent va
 | BR-13 | Should | Career progress and engagement must inform investment decisions | Privacy-safe funnel and application outcome metrics are reviewed periodically |
 | BR-14 | Should | Owner must retain control over external actions | No job application, outreach or commitment is executed without explicit approval |
 | BR-15 | Could | Reusable AI assets should support future technical credibility and consulting | Documented components and qualified enquiries justify additional development |
+| BR-16 | Must | Approved candidate and case-study pages must be discoverable without chat, while drafts and private material stay out of public search | Candidate identity, remote role fit, a substantiated example or explicitly labeled architecture walkthrough, and a working owner-approved contact are present; only approved public URLs are eligible for indexing |
 
 ## 8. Visitor experience and business conversion
 
 | Visitor stage | Business need | Product contribution | Success signal |
 | --- | --- | --- | --- |
-| Discovery | Find relevant professional profile | Search-friendly portfolio and public project references | Qualified visit |
+| Discovery | Find the right professional profile or evidence | Approved candidate page for name and role searches, plus a Java modernization case study for technical searches | Organic impressions and clicks, reviewed separately from qualified contacts |
 | Exploration | Understand candidate expertise quickly | Role selection and semantic conversational search | Meaningful question or evidence view |
 | Validation | Verify competence and relevance | Case studies, RAG citations, GitHub references, AI labs | Evidence engagement / JD assessment |
 | Intent | Decide whether to initiate contact | Persona-relevant CTA and current approved resume | Qualified contact request |
@@ -221,6 +226,7 @@ Technical implementation choices, exact architecture and quantitative engineerin
 
 | Metric | Definition | Proposed review |
 | --- | --- | --- |
+| Organic search discovery (leading indicator) | Search Console impressions and organic clicks for approved landing pages and available query groups; record data gaps | Baseline if available, then 30 days after an approved launch |
 | Qualified remote offers (north star) | Written offers meeting owner-approved criteria | Monthly and at milestone reviews |
 | Qualified interview invitations | Interviews for eligible roles | Weekly |
 | Qualified recruiter enquiries | Legitimate, relevant and actionable contacts | Weekly |
@@ -289,8 +295,9 @@ No vendor pricing or approved monetary budget has been established in this BRD. 
 | Milestone | Business deliverable | Exit / decision gate |
 | --- | --- | --- |
 | M0 — Business alignment | Confirm objectives, persona scope, baseline and approved public content | Owner reviews BRD and aligned PRD |
-| M1 — Foundation | Reliable existing portfolio, clear positioning, approved evidence and contact routes | Content review, usable static experience and baseline tracking |
-| M2 — Recruiter MVP | Role-aware chatbot, semantic RAG, JD assessment and relevant next actions | Must requirements pass; quality, privacy, budget and security gates satisfied |
+| M1 — Foundation and internal pilot | Reliable portfolio, verified contact routes and a fixture-only audience selector for review | Owner approves the initial public evidence and contact wording; mobile and keyboard review passed; no public chatbot cutover |
+| M1.5 — Public recruiter foundation | Publish only the approved profile, case study and real contact flow; make those pages discoverable without AI | Static acceptance in [PRD §6.1](./PRD.md#61-recruiter-discovery-and-seo); owner approves public evidence and release; legacy mock send and unsupported claims excluded |
+| M2 — Recruiter MVP | Deploy the role-aware Q&A experience with grounded citations, JD assessment and relevant next actions | Ship only after all P0 gates pass; verify that a backend outage leaves the static portfolio and contact routes usable |
 | M3 — AI engineering proof | Public-safe prompt/evaluation, RAG, MCP and workflow demonstrations | Reproducible evidence and documented limitations |
 | M4 — Private career workflow | Opportunity discovery, tailoring, application tracking and interview preparation | Owner-only access, approved data sources and human approval controls |
 | M5 — Value review and extension | Assess recruitment outcomes, costs and reusable framework potential | Continue, adjust, simplify or defer based on evidence |
@@ -314,6 +321,7 @@ Job search and interview preparation can continue in parallel; the owner should 
 | Risk | Business impact | Mitigation |
 | --- | --- | --- |
 | Overengineering delays job-facing value | Missed opportunities and excessive time investment | MVP first; phased release and value review |
+| Search visibility amplifies draft or unsupported content | Reputation damage; poor recruiter fit | Publish approved pages only; keep previews private; remove or substantiate legacy claims before public release |
 | Unsupported or outdated claims | Reputation damage | Approved evidence, citations, content expiry and evaluations |
 | Privacy leak or compromised tools | Loss of trust and confidentiality | Public/private isolation, least privilege, security tests and incident process |
 | High inference or hosting costs | Unsustainable operating model | Budget ceilings, caching where safe, rate limits and cost monitoring |
@@ -345,12 +353,15 @@ The [PRD](./PRD.md) owns detailed functional requirements, architecture proposal
 | BR-13 | FR-18; PRD success measurement |
 | BR-14 | FR-16, FR-17 |
 | BR-15 | FR-19, FR-20 |
+| BR-16 | FR-24–FR-28; AC-26–AC-31 |
 
 ## 17. Business acceptance and sign-off
 
-Initial business release can be approved when:
+For the static recruiter foundation, approve only after its milestone requirements and the PRD SEO acceptance checks pass, the release hold is cleared, and the owner approves the content and actual contact path. Search indexing and rankings are external outcomes, not guaranteed acceptance results.
 
-- All Must business requirements are met and their related P0 product acceptance scenarios pass.
+The later AI-enabled business release can be approved when:
+
+- All applicable Must business requirements are met and their related P0 product acceptance scenarios pass.
 - The existing portfolio remains usable without the AI backend.
 - Approved professional evidence and contact wording are current.
 - Representative visitor personas can discover relevant information and take appropriate next actions.
@@ -358,7 +369,9 @@ Initial business release can be approved when:
 - Operating budget, retention rules, owner responsibilities and monitoring are approved.
 - Baseline measurement and a review cadence are established.
 
-A product release is not the same as achievement of the business outcome. Career success is measured separately through qualified interviews and offers.
+The owner reviews claims in the existing chatbot FAQ and public chat corpus before reusing them. Claims without approved evidence, including availability, eligibility and numerical delivery claims, must not be used by the new assistant or its fallback. The [implementation handoff](./IMPLEMENTATION_HANDOFF.md) separates this review from backend development.
+
+A click on a contact button is an intent signal, not a received enquiry, scheduled interview or job offer. Record actual outcomes separately through owner-confirmed records; keep case-level hiring details private. Compare equivalent baseline and post-release periods, record the sample sizes and mark results inconclusive when traffic is too low to interpret.
 
 | Sign-off item | Owner | Status |
 | --- | --- | --- |
@@ -374,6 +387,7 @@ A product release is not the same as achievement of the business outcome. Career
 - Confirm the private criteria for an acceptable remote offer, including location eligibility, role scope and compensation.
 - Approve initial personas, desired contact journey and public-safe professional evidence.
 - Confirm budget ceiling, time allocation, measurement baseline and review cadence.
+- Confirm the public target-role wording, public evidence and whether the owner has or wants Search Console access. Use the existing Pages URL unless a domain change is separately approved.
 - Decide the priority of private career workflows relative to public AI engineering demonstrations.
 - Confirm when reusable framework development or consulting expansion is justified.
 - Review applicable confidentiality, intellectual property and employment obligations before release.

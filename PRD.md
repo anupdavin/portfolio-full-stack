@@ -4,8 +4,8 @@
 | Field | Value |
 | --- | --- |
 | Product | AI-powered professional portfolio |
-| Version | 1.3 — caching and prompt caching requirements |
-| Date | 2026-12-02 |
+| Version | 1.5 — recruiter-first SEO and staged release gates |
+| Date | 2026-12-04 |
 | Status | Proposed; not implemented |
 | Product owner | Portfolio owner |
 | Repository | [portfolio-full-stack](https://github.com/anupdavin/portfolio-full-stack) |
@@ -14,6 +14,8 @@
 ## 1. Executive summary
 
 Transform the existing professional portfolio into a role-aware, evidence-grounded AI experience that helps recruiters and engineering leaders understand the owner's expertise, evaluate fit for remote roles, and initiate interviews. The portfolio is also a working demonstration of secure enterprise AI engineering: semantic search, RAG, prompt/context engineering, prompt evaluations, MCP, tool calling, agentic workflows, observability and governance.
+
+**First public slice:** a discoverable, recruiter-first static portfolio. The profile, approved Java case study and working contact must be usable without chat, client JavaScript or the AI backend. The fixture-only pilot in [draft PR #6](https://github.com/anupdavin/portfolio-full-stack/pull/6) is a review reference, not public production and not completion of these SEO requirements.
 
 **North star:** qualified international remote job offers. The chatbot and reusable AI framework are means to this career outcome, not ends in themselves. Consulting enquiries are a secondary opportunity.
 
@@ -26,7 +28,7 @@ The product should personalize discovery, retrieve verified supporting evidence,
 ## 3. Goals and non-goals
 
 ### Goals
-- Increase qualified recruiter engagement and interview invitations for remote senior engineering, lead, AI platform and related architecture roles.
+- Increase qualified recruiter engagement and interview invitations. Start organic discovery with remote senior Java and platform engineering; expand only where approved evidence supports the target.
 - Give each visitor a tailored, accessible conversational experience while preserving consistent facts.
 - Demonstrate practical AI engineering through reproducible experiments, secure tool execution and documented architecture.
 - Improve applications and interview readiness via a separate private career workspace.
@@ -125,7 +127,7 @@ Priority definitions: P0 = public MVP release gate; P1 = differentiation and car
 
 | ID | Priority | Requirement / acceptance criterion |
 | --- | --- | --- |
-| FR-01 | P0 | Preserve existing portfolio navigation and resume/contact routes. Add accessible chatbot entry point on desktop and mobile; existing pages remain usable if AI is unavailable. |
+| FR-01 | P0 | Preserve existing portfolio navigation and resume/contact routes. Evolve the existing chatbot entry point for desktop and mobile; do not introduce a second launcher. Existing pages remain usable if AI is unavailable. |
 | FR-02 | P0 | Offer seven audience options (HR/recruiter, technical hiring manager, technical/solution architect, CTO/engineering leader, potential client, developer, other/general), skip and persistent role switching within the session. Selection changes suggested questions, retrieval ranking, vocabulary, depth, response structure and next actions; explicit question and depth preferences override defaults. No access-right changes or mandatory identification. |
 | FR-03 | P0 | Maintain isolated conversation context; visitors can start a new chat and clear history. Response depth can be changed independently of persona. |
 | FR-04 | P0 | Natural language search retrieves relevant evidence even when the query uses different terminology; hybrid vector and keyword retrieval with mandatory visibility filtering before context construction and role-aware reranking. |
@@ -148,6 +150,30 @@ Priority definitions: P0 = public MVP release gate; P1 = differentiation and car
 | FR-21 | P0 | Support bounded cache-aside for eligible approved public data and prompt templates, independently configurable hard TTLs and operation/request deadlines, versioned keys and revocation invalidation. Optional cache failure bypasses cache only; never bypass authorization, quota or source checks. |
 | FR-22 | P0 | Support provider-native prompt-prefix caching when model capability, privacy and retention policy permit; stable approved prefix, fresh dynamic context and validated generation on every model call; measure cached input tokens, latency and actual costs. Unsupported providers remain functional. |
 | FR-23 | P1 | Optional exact validated public FAQ answer caching only with role, model, prompt, source and policy isolation, explicit eligibility and current source checks. Disabled by default; semantic answer reuse deferred pending evaluation. |
+
+### 6.1 Recruiter discovery and SEO
+
+**Release slice:** P0-SEO is an independent static release, not a dependency on RAG, JD assessment or chatbot availability. [BRD BR-16](./BRD.md#7-business-requirements) owns the business outcome. Stay on the current GitHub Pages project base path unless the owner separately approves a domain change.
+
+**Baseline (repository source, not a live indexing audit):** `index.html` has a title and description, but the core profile starts inside an empty client mount, and no canonical or social preview tags are defined in that file. Whether Google currently indexes the site, what it ranks for, and whether Search Console is verified are unknown. The legacy site contains a simulated contact-form success and claims that require verification; neither belongs in the public candidate.
+
+| Intent | Destination | Public content required |
+| --- | --- | --- |
+| Branded search: Anup Davin Mathivanan + Java engineer | `/portfolio-full-stack/` | Clear name, senior Java/platform focus, remote-role interest, direct approved contact, case-study link |
+| Technical discovery: Java 21 / Spring Boot 3 modernization on Tomcat | Proposed `/portfolio-full-stack/case-studies/java-modernization/` | Problem, WAR/Tomcat decision and trade-off; confirmed ownership and outcomes only where owner approves evidence; otherwise explicitly label the architecture walkthrough |
+| Recruiter referral or shared link | Same canonical profile or case-study page | Readable title, share card and direct contact. No additional near-duplicate location, skill or persona landing pages |
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| FR-24 | P0-SEO | Serve the two approved pages as build-time HTML under the repository base path. The title, one descriptive H1, identity / role or case content, and ordinary crawlable internal links and contact links work without JavaScript or AI. The case study URL opens directly on static hosting and does not depend on the SPA fallback; optional animation never hides the core evidence. |
+| FR-25 | P0-SEO | Give each public page a distinct descriptive title and meta description, one absolute self-canonical URL, a relevant Open Graph title, description, URL and approved image, and a valid favicon. Generate the project sitemap with only absolute canonical URLs that actually return 200 and are intended for indexing; exclude previews, query variants, assets and 404s. Use normal links between the profile and case study. |
+| FR-26 | P0-SEO | Keep pilot and draft builds local or access-controlled. An approved temporary hosted preview must have a separately generated `noindex` in initial HTML and remain out of the sitemap; `noindex` is not access control, and `robots.txt` is not a substitute. Do not serve pilot content on an indexable public URL or rely on client-side removal of `noindex`. Public HTML must not contain draft or private evidence. |
+| FR-27 | P0-SEO | Put real email and a résumé path on the first screen with the role and case link. Use the approved résumé file only when available; otherwise label the action “Request résumé” and open a draft. Remove the mock-send form and unverified claims from the public candidate. No outbound contact or tracker is required to test the flows. |
+| FR-28 | P0-SEO | Make both pages readable and responsive without chat, with keyboard navigation, descriptive text alternatives and a still diagram option. Record a mobile Lighthouse lab baseline in the sandbox (LCP, CLS and transfer size) with build SHA and test settings; investigate material regressions rather than treating lab scores as ranking promises. After approved launch, use Search Console only if owner access is verified; no new tracking script is a prerequisite. |
+
+**Measurement:** Check canonical/indexing reports and the two pages' impressions and clicks, grouped by candidate name versus relevant role/case terms where query data is available. Log actual qualified enquiries and interviews separately in the owner's private records. A search click, an email-link click and a received enquiry are different signals. Record an available baseline and compare the first full 30-day post-release window against a comparable period; mark sparse data inconclusive. No ranking, indexation date or traffic uplift is promised.
+
+**References:** [Google Search Central: JavaScript SEO](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics), [building a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), and [Search Console performance](https://support.google.com/webmasters/answer/10268906?hl=en).
 
 ## 7. AI engineering requirements
 
@@ -225,7 +251,7 @@ Security is cross-cutting and must be enforced independently of model behavior.
 
 Threat model: prompt injection (direct/indirect), data exfiltration, cross-session leakage, role spoofing, insecure MCP/tools, SSRF, malicious HTML, denial of wallet/service, model hallucination and supply-chain compromise. Test each relevant threat before public release. Never stream unvalidated sensitive content; buffer/check output before release or use a validated incremental strategy.
 
-Recruiter-uploaded JD text is transient by default, bounded in size, treated as untrusted, and not added to the knowledge index or used for training without explicit permission. Do not publish real applicant data or private application strategy details.
+Recruiter-pasted JD text is transient, size-bounded and untrusted. For the public MVP, do not write it to storage, conversation history, telemetry, shared caches or the knowledge index. Do not reuse it for training. Require a short data-handling notice before submission, tell visitors to remove personal or confidential information, and keep the feature off until provider processing and retention are approved. Do not publish real applicant data or private application strategy details.
 
 See [HLD §11.1](./HLD.md#111-multi-level-caching-and-deadline-architecture) and [LLD §9.1](./LLD.md#91-cache-policy-and-deadline-design) for cache architecture, key contracts, initial TTL/timeout settings and provider caching policy. All defaults remain provisional.
 
@@ -237,7 +263,7 @@ See [HLD §11.1](./HLD.md#111-multi-level-caching-and-deadline-architecture) and
 | Latency | P95 first usable response <= 5 seconds for ordinary questions under agreed benchmark conditions; show progress for longer workflows; measure tool workflows separately. |
 | Reliability | Public portfolio remains available during model outage; bounded timeouts and fallback. Define service SLO after baseline measurements. |
 | Cost | Configurable per-session/request/global limits; alert and stop model calls when hard budget reached. Choose actual monthly spend limit before public launch. |
-| Caching | Bounded TTL and size, scope-safe keys, immediate source/policy invalidation, bounded optional-cache fallback, no shared personalized/JD data. Measure hit/miss and cold/warm performance; no assumed savings. |
+| Caching | Bound TTL and size; scope keys by model/prompt/corpus/policy as applicable; recheck current source eligibility before serving. Shared retrieval caching is only for curated public queries, not arbitrary visitor text or JD data. Provider prefix caching, where approved, still generates a fresh answer; prior-answer caching stays off for P0. Keep authorization and quotas enforced during fallback; measure cold/warm performance and actual cost. |
 | Maintainability | Separate domain/application core from providers via ports; typed contracts, versioned configuration and automated tests. |
 | Observability | Trace request, retrieval, tool, evaluation and model spans; measure latency, errors, token use, cost and policy denials with privacy-safe telemetry. |
 | Deployment | Reproducible local setup, documented build/test commands, separate secrets/config for environments and rollback plan. |
@@ -293,7 +319,7 @@ Use composition over inheritance by default. Template Method may be used when an
 
 **Career outcome metrics:** qualified remote opportunities, interview invitations, application-to-interview conversion and job offers. Measure baseline before setting improvement targets. Distinguish attributable portfolio referrals from general job applications; never imply causation from engagement alone.
 
-**Leading indicators:** qualified visits where voluntarily identified, chatbot engagement, cited project clicks, resume downloads, contact requests, completed JD comparisons and repeat visits. Do not infer recruiter identity from IP or fingerprinting.
+**Leading indicators:** qualified visits where voluntarily identified, chatbot engagement, cited project clicks, resume downloads, contact requests, completed JD comparisons and repeat visits. A contact link click is not an enquiry or a booked interview. Do not infer recruiter identity from IP or fingerprinting.
 
 **Engineering metrics:** retrieval recall/precision, grounding, citation validity, task/persona relevance, security test pass rate, latency, tool success, token cost and failure/abstention rate.
 
@@ -303,13 +329,15 @@ Suggested initial experiment: compare static portfolio vs chatbot-enabled experi
 
 | Phase | Deliverables | Exit criteria |
 | --- | --- | --- |
-| P0a — Foundation | Audit existing deployed site/source, define approved knowledge, role selector, API/security contracts and evaluation fixtures | Existing portfolio regression tests pass; no credentials/private data in repo; owner approves public content |
-| P0b — Recruiter MVP | Role-aware chatbot, semantic RAG, cited replies, JD matching, contact CTA, security and telemetry | All P0 acceptance criteria and critical security/evaluation gates pass; static fallback verified |
+| P0a — Foundation and internal pilot | Audit source and deployed behavior; reuse the existing launcher; demonstrate HR, technical architect, prospective client and General with synthetic fixtures in a review build; define legacy content disposition and approved evidence | AC-22 and AC-23; no model, API, database or public rollout for this first slice |
+| P0-SEO — Public recruiter foundation | Build and validate the two approved static pages, metadata, sitemap and direct contact; no AI dependency | AC-26–AC-31, owner content approval, verified publishing source and rollback; do not deploy while the release hold is active |
+| P0b.1 — Integrated release candidate | Approved corpus ingestion; Java API; public Q&A with all FR-02 audience options; hybrid RAG with citations, real contact links and controlled fallback | Contract and retrieval checks, privacy-safe pilot telemetry, source approval and outage drill pass in a non-production environment |
+| P0b.2 — Public recruiter MVP | Add transient JD assessment, complete P0 policy/evaluation gates and cut over from the legacy answer path | Every applicable P0 criterion passes in the release candidate, including AC-24 and AC-25; owner approves rollout, privacy, spend and rollback |
 | P1a — AI engineering lab | Prompt experiments, retrieval benchmarking, read-only MCP, workflow trace, public-safe metrics | Reproducible measured experiments; permissions and sanitization tests pass |
 | P1b — Private career assistant | Authenticated job discovery, matching, resume/outreach drafts, tracking and interview prep | Owner access isolation, source freshness, draft accuracy and approval flow verified |
 | P2 — Reusable platform | Stable API/SDK/starter, reference deployments, additional providers and workflows | Documented interfaces, integration examples, regression suite and security review |
 
-Do not postpone the MVP while building generic framework features. Reassess priorities based on recruiter engagement and career outcomes.
+The initial four-choice pilot is not completion of FR-02 or approval to drop the other public roles. The integrated release candidate is not the public MVP and does not waive the JD assessment requirement. MCP, private workflows and platform extraction stay out of P0; see the [implementation handoff](./IMPLEMENTATION_HANDOFF.md).
 
 ## 13. Acceptance scenarios
 
@@ -336,6 +364,16 @@ Do not postpone the MVP while building generic framework features. Reassess prio
 | AC-19 | Source/prompt/policy changes or visitor switches persona | Stale or cross-role cached result not served; authoritative source eligibility verified. |
 | AC-20 | Provider prompt cache hits, misses or is unsupported | Fresh answer generated and validated; usage measured when available; approved data handling enforced. |
 | AC-21 | Shared cache receives arbitrary visitor query, JD, private context or failed response | Ineligible for shared caching; no leakage. |
+| AC-22 | In the P0a review build, select HR, architect or client; switch roles, then skip or clear | One launcher; distinguishable starter questions for each role; General works by default; keyboard selection and visible focus; nothing sent to an API or model. |
+| AC-23 | Build and preview the P0a change at the repository base path, including a narrow viewport | Static navigation and approved contact routes still work without an API; preview uses synthetic examples only; production behavior is unchanged by the pilot. |
+| AC-24 | Disable the API or remove an approved claim after cutover | No legacy or unverified answer is served; static content and approved contact links still work; superseded public corpus assets are no longer served by the current deployment. |
+| AC-25 | Start JD assessment with no approved provider data policy, then exercise the approved path with a synthetic JD | Disabled by default; approved path requires notice and bounded input; no JD content in storage, history, logs, shared cache or corpus. |
+| AC-26 | Fetch each release-candidate URL directly in the sandbox with JavaScript disabled | A real HTML document returns 200; each page has one H1 and useful body content and links; unknown paths return 404 and do not masquerade as indexable pages. |
+| AC-27 | Parse the initial HTML and sitemap from the built output | Unique titles and descriptions, one absolute canonical per page, working base-path assets and approved share metadata; sitemap contains exactly the intended canonical 200 pages, not previews, redirects, query variants, assets or 404s. |
+| AC-28 | Inspect preview and public builds independently | Local or access-controlled preview; if hosted, initial HTML has `noindex` and no sitemap entry. Published candidate has no accidental `noindex`, private data or pilot content, even with the pilot query flag. |
+| AC-29 | Review the static flow on desktop and a narrow mobile viewport, with keyboard and reduced motion | The name, role, case link and real contact route are easy to find on the first screen; email opens a draft to the approved address; no fake confirmation, placeholder résumé or unsubstantiated claim; essential evidence does not require the diagram or chatbot. |
+| AC-30 | Record a repeatable sandbox mobile audit and rehearse release | Capture mobile lab metrics at the pinned build with settings; document regressions, confirm the Pages publishing path and rehearse rollback. The public site is not used for automated test traffic. |
+| AC-31 | Prepare and, only after an approved release, perform a search discovery check | Verify site/property access if available, then submit the canonical sitemap and inspect each public URL once via Search Console. Record submitted/indexing status and baseline availability, not “indexed” without evidence. If access is unavailable, document the gap rather than installing trackers or treating search visibility as confirmed. |
 
 ## 14. Risks, dependencies and open decisions
 

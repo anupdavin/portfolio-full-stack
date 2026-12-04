@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.1 — caching and deadline architecture |
-| Date | 2026-12-02 |
+| Version | 1.2 — current-state architecture and cutover |
+| Date | 2026-12-04 |
 | Status | Proposed for architecture review; not implemented |
 | Scope | System architecture, trust boundaries, major components, technology decisions and deployment |
 | Business requirements | [BRD.md](./BRD.md) |
@@ -16,9 +16,9 @@
 
 The system exists to improve qualified recruiter engagement, demonstrate verified enterprise and AI engineering skills, and ultimately help secure an acceptable international remote job offer. The public assistant personalizes professional discovery; the private career workspace supports job-search efficiency. The AI framework is an enabling capability, not the primary business outcome.
 
-This document provides high-level architecture and initial low-level contracts. It does not assert implementation, benchmarks, provider selection, production readiness or a guaranteed career outcome. Detailed SRS, ADRs, threat model, API specifications and implementation tickets should refine it.
+This document defines architecture boundaries and decisions; detailed implementation contracts are in the LLD. It does not assert implementation, benchmarks, provider selection, production readiness or a guaranteed career outcome. Detailed SRS, ADRs, threat model, API specifications and implementation tickets should refine it.
 
-Existing repository package.json confirms React, TypeScript, Vite, React Router and a browser transformers dependency. Preserve the working portfolio and audit its deployed build/source mapping before changes. Do not assume existing browser AI functionality is secure, complete or in use. GitHub Pages serves static assets; server-side AI functionality requires a separate host.
+The repository already has a React/Vite portfolio with `ChatWidget` mounted by `Layout`, an in-browser model and embeddings path, hardcoded FAQ answers and a public JSON chat corpus. This is a source-code baseline, not verification of live behavior or of the corpus claims. See the [repository baseline and first work order](./IMPLEMENTATION_HANDOFF.md). Preserve the existing portfolio shell and use the same launcher for the proposed replacement. GitHub Pages serves static assets; server-side AI functionality requires a separate host.
 
 ## 2. Architecture principles
 
@@ -359,6 +359,8 @@ Three distinct mechanisms must not be conflated:
 
 For provider prompt caching, arrange stable trusted instructions, response schemas and fixed approved tool definitions before variable audience/task overrides, session context, RAG evidence and user input, while maintaining instruction precedence and provider-specific message ordering. Persona-specific trusted static prefixes may be separately cached. Do not opt into caching private user data, uploaded job descriptions, conversation histories or revoked knowledge. Provider retention and data handling must be reviewed; disable optional caching or choose an approved provider when restrictions cannot be met. Never assume provider caching can be purged by clearing Redis.
 
+The fixture-only pilot does not require caching. For the integrated candidate, begin with bounded in-process Caffeine for eligible application data; measure it before introducing Redis. Track model-prefix hits separately from local cache hits and keep the final-answer cache disabled in P0.
+
 TTL is the maximum eligible lifetime of a cache record; operation timeout bounds how long a request waits, and an end-to-end deadline bounds total execution. All are configurable independently. A cache hit still requires authorization, active-version/source checks and output validation; TTL is not an access control. Knowledge revocation, prompt/model/policy changes and persona switches make affected entries ineligible immediately. Use version/epoch-based invalidation plus eviction; deny source-dependent answers if authoritative eligibility cannot be established.
 
 If an optional cache is slow/unavailable, bypass it within the remaining deadline and perform bounded live retrieval/generation. Never bypass authorization, budgets or other required controls. If a required dependency is unavailable, abstain or return a controlled unavailable response, preserving static portfolio navigation. Prevent stampedes with per-key single-flight and bounded concurrency. Monitor layer-specific hit/miss, expiry, eviction, latency, provider cached input tokens and actual cost. All values and key contracts are in [LLD §9.1](./LLD.md#91-cache-policy-and-deadline-design); baseline before claiming improvement.
@@ -401,13 +403,14 @@ These are targets, not actual results or guarantees against all attacks. Test he
 
 | Phase | Architecture deliverable |
 | --- | --- |
-| P0a | Audit existing frontend/build, approved evidence, security boundaries and test fixtures |
-| P0b | Public chatbot, audience personalization, semantic RAG, grounded JD matching, bounded caches, prompt caching when supported, deadlines, quotas and fallback |
+| P0a | Reuse the existing launcher in a local/review build; use deterministic role fixtures and make no request to a backend or model from the pilot path |
+| P0b.1 | Separately hosted Java 21/Spring Boot API and PostgreSQL/pgvector; non-production integration of public Q&A, citations, audience, quotas and fallback |
+| P0b.2 | Ship after JD privacy gates and full P0 acceptance; confirm rollback and remove the legacy answer path and superseded public corpus from the deployed artifact |
 | P1a | Read-only MCP, prompt lab, evaluations and bounded technical workflows |
 | P1b | Private authenticated career workspace with approved job sources and owner-controlled actions |
 | P2 | Extract stable framework modules, optional multi-model adapters and deployment reference |
 
-Keep existing React/Vite and GitHub Pages deployment intact; deploy Java backend separately. Kubernetes is optional, not an MVP requirement. Detailed proposed package layout and implementation gates are in the LLD.
+Keep existing React/Vite and GitHub Pages deployment intact; deploy the Java backend separately. In the release candidate and production, use static project, resume and contact links if the API is disabled or unavailable; never fall back to the old browser generator or FAQ. Roll back to a known-good static build that excludes superseded content, not blindly to a pre-cutover artifact. Private career workflows, MCP and Kubernetes are not needed for this release. For verification and sequencing, see the [LLD](./LLD.md) and [implementation handoff](./IMPLEMENTATION_HANDOFF.md).
 
 ## 15. Requirement traceability
 
@@ -421,8 +424,8 @@ Keep existing React/Vite and GitHub Pages deployment intact; deploy Java backend
 | Career workspace | FR-15–17 | AC-14 | BR-11,12,14 |
 | Engagement / improvement | FR-18 | Owner-reviewed analytics tests | BR-13 |
 | Framework extension | FR-19–20 | Integration and provider contract tests | BR-15 |
-
 | Cache / deadline design | FR-21–23 | AC-18–21 | BR-07,08,09 |
+| Pilot and cutover | FR-01–03, FR-06–07, FR-10–11 | AC-22–25 | BR-01,03,05,06,07 |
 
 ## 16. Decisions, risks and next review
 
@@ -442,5 +445,5 @@ Keep existing React/Vite and GitHub Pages deployment intact; deploy Java backend
 
 Key risks: existing deployment/source divergence, unsupported professional claims, indirect prompt injection, shared-process isolation weaknesses, data retention and revocation gaps, model costs and overengineering. Mitigate with audit, owner-approved evidence, independent authorization, separated credentials, revocation tests, quota controls and phased release. No confidential information or personal compensation criteria should be committed.
 
-Next: review this system design against BRD/PRD, create SRS and explicit ADRs, expand API/OpenAPI contracts and threat model, create scoped implementation backlog and acceptance tests. The design is documentation only; no code, database, deployment or security control has been implemented by this commit.
+Next: review [W1](./IMPLEMENTATION_HANDOFF.md#first-work-order-w1), then define API contracts, ADRs and hosting decisions before integrated rollout. The design is documentation only; no code, database, deployment or security control has been implemented by this commit.
 

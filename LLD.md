@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 1.1 — caching, TTL and prompt caching |
-| Date | 2026-12-02 |
+| Version | 1.2 — implementation and verification handoff |
+| Date | 2026-12-04 |
 | Status | Proposed for architecture review; not implemented |
 | Scope | Implementation-oriented contracts, data model, algorithms, workflows, controls and test gates |
 | Business requirements | [BRD.md](./BRD.md) |
@@ -515,7 +515,7 @@ These are proposed tuning defaults, not measured or approved production settings
 | semantic-answer | Similarity-based prior answer reuse | N/A | N/A | Off; requires explicit evaluation and approval |
 | provider-prompt-prefix | Provider-managed processing of stable trusted prefix | Provider/model-dependent | Provider-managed | P0 when supported and approved |
 
-These local counts require heap/load testing; use maximumWeight for large vector or tool values, enforce serialized value size and do not put large raw documents in cache. No shared cache for arbitrary visitor queries, JDs, personalized chat histories, private job results, secrets, rejected/failed outputs or unapproved tool responses. Cache embedding work for approved documents only; authoritative persisted embeddings are in pgvector and survive cache eviction. Per-request temporary memoization may be used for non-sensitive operations; session memory has its own expiry/deletion rules. The cache cannot extend data retention. Optional negative caching is off initially; do not cache access denial or provider errors.
+These local counts require heap/load testing; use maximumWeight for large vector or tool values, enforce serialized value size and do not put large raw documents in cache. No shared cache for arbitrary visitor queries, JDs, personalized chat histories, private job results, secrets, rejected/failed outputs or unapproved tool responses. Cache embedding work for owner-approved documents and explicitly curated public FAQ text only, never arbitrary visitor input. Persisted source embeddings are in pgvector and survive cache eviction. Per-request temporary memoization may be used for non-sensitive operations; session memory has its own expiry/deletion rules. The cache cannot extend data retention. Optional negative caching is off initially; do not cache access denial or provider errors.
 
 #### Cache keys and invalidation
 
@@ -718,15 +718,23 @@ portfolio-full-stack/
   .github/workflows/
 ```
 
-This is a proposal, not a listing of existing backend files. Avoid conflicts with the current GitHub Pages build output; audit existing workflow and Vite config before changing them.
+This is a proposal, not a listing of existing backend files. Vite currently builds to `docs/` with `base: '/portfolio-full-stack/'`; the Pages workflow copies the emitted `index.html` to `404.html`. Keep source documentation at the root (do not put it in generated output). Use the [implementation handoff](./IMPLEMENTATION_HANDOFF.md) for the first build and cutover checks.
 
 | Phase | Delivery and exit gate |
 | --- | --- |
-| P0a | Audit site, approved knowledge, schema/session/security contracts, test fixtures |
-| P0b | Public chatbot, persona switch, semantic RAG, citations, JD assessment, fallback, quotas and evaluation gates |
+| P0a | Single launcher, fixture-backed role selection and static-site regression checks; execute only the W1 scope |
+| P0b.1 | Replace the browser answering implementation in the non-production release candidate; add real API, approved evidence, all public personas, citations and static fallback |
+| P0b.2 | Enable approved JD handling, enforce final acceptance gates and remove superseded chat assets before public cutover |
 | P1a | Read-only MCP, prompt lab, retrieval experiments, bounded workflows and published measured results |
 | P1b | Authenticated private career workspace, permitted job sources, draft tracking and approval controls |
 | P2 | Extract stable starter/SDK, optional multi-model routing and deployment reference; justify by actual use |
+
+### 11.1 Pilot and cutover contracts
+
+- Keep the P0a role choice in widget memory; initialize to `general`. Map `recruiter`, `architect`, `client` and `general` to stable, synthetic starter-question fixtures. Role changes replace suggestions, not the transcript; a new chat clears both. Do not map personas to authorities. The pilot path must not load the legacy index, a model or the future API. The pilot is opt-in for review; the default build does not enter this path.
+- Use one launcher with accessible name and state, explicit role labels, visible focus and keyboard operability. Skipping returns to General. Keep the existing route basename and static navigation independent of chatbot state.
+- P0b.1/2: keep legacy and production Q&A paths distinct. On timeout, quota exhaustion or disabled AI, render approved static navigation instead of answering with browser-generated or hardcoded legacy content. Inspect the built artifact and test both pre-cutover and replacement paths; after cutover, verify the superseded corpus URL itself is unavailable. Purge or replace the current hosted asset as appropriate; historical copies are not automatically erased.
+- For JD assessment, isolate parsing from ordinary conversation. Exclude the JD body and any text copied from it from persisted state, metrics and debugging. Test with a synthetic marker and assert it never appears in storage, history, logs, shared caches or the corpus. The provider transmission path remains disabled until the actual retention and data-handling controls are approved.
 
 ## 12. Requirement traceability
 
@@ -740,8 +748,8 @@ This is a proposal, not a listing of existing backend files. Avoid conflicts wit
 | Career workspace | FR-15–17 | AC-14 | BR-11,12,14 |
 | Engagement / improvement | FR-18 | Owner-reviewed analytics tests | BR-13 |
 | Framework extension | FR-19–20 | Integration and provider contract tests | BR-15 |
-
 | Cache / deadline implementation | FR-21–23 | AC-18–21 | BR-07,08,09 |
+| Pilot and cutover | FR-01–03, FR-06–07, FR-10–11 | AC-22–25 | BR-01,03,05,06,07 |
 
 ## 13. Implementation decisions pending
 
