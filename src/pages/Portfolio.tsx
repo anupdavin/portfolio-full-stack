@@ -6,6 +6,7 @@ import ProjectsShowcase from '@/components/portfolio/ProjectsShowcase'
 import ExperienceTimeline from '@/components/portfolio/ExperienceTimeline'
 import ContactTerminal from '@/components/portfolio/ContactTerminal'
 import { Github, Linkedin } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export default function Portfolio(){
   const [activeSection, setActiveSection] = useState('hero')
@@ -42,6 +43,13 @@ export default function Portfolio(){
 
       <section id="projects" ref={(el) => { sectionRefs.current.projects = el }} className="py-20 px-6">
         <ProjectsShowcase />
+      </section>
+
+      <section className="px-6 py-12 border-y border-green-400/20" aria-label="Engineering journal">
+        <div className="max-w-6xl mx-auto flex flex-wrap gap-4 items-center justify-between">
+          <div><h2 className="text-2xl font-semibold text-green-300">Systems Unfolded</h2><p className="text-gray-400 mt-2">Engineering journal, architecture and practical labs.</p></div>
+          <Link to="/engineering" className="rounded-lg border border-green-400/50 px-5 py-3 text-green-300 hover:bg-green-400/10 focus-visible:outline-2">Explore engineering</Link>
+        </div>
       </section>
 
       <section id="experience" ref={(el) => { sectionRefs.current.experience = el }} className="py-20 px-6 bg-gradient-to-b from-black via-gray-900 to-black">

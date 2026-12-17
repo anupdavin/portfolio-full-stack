@@ -1,0 +1,2 @@
+# Engineering Hub release boundary
+The public manifest starts empty. Add only owner-approved, sanitized release payloads after an independent review. Do not include operational state, drafts, client data, credentials, or approval evidence in this repository, including feature branches. Keep content as text and reviewed HTTPS references. This branch does not alter the existing main-only Pages deployment workflow. Review the preview and regression checks before merging.

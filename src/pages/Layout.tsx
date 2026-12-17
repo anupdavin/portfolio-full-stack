@@ -1,8 +1,9 @@
 import React from 'react'
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import ChatWidget from '@/components/ChatWidget'
 
 export default function Layout({ children }: { children?: React.ReactNode }) {
+  const { pathname } = useLocation()
   return (
     <div className="min-h-screen bg-black text-green-400 font-mono overflow-x-hidden">
       <div className="fixed inset-0 z-0 opacity-10">
@@ -24,10 +25,11 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                 { label: 'Experience', href: '#experience' },
                 { label: 'Contact', href: '#contact' },
               ].map((link) => (
-                <a key={link.label} href={link.href} className="text-gray-300 hover:text-green-400 transition-all duration-300 hover:glow-text">
+                <a key={link.label} href={pathname === '/' ? link.href : `${import.meta.env.BASE_URL}${link.href}`} className="text-gray-300 hover:text-green-400 transition-all duration-300 hover:glow-text">
                   {link.label}
                 </a>
               ))}
+              <Link to="/engineering" className="text-gray-300 hover:text-green-400 transition-colors">Engineering</Link>
             </div>
             <div className="text-sm text-gray-500">$ whoami</div>
           </div>
