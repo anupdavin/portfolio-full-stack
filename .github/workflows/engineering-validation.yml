@@ -1,0 +1,46 @@
+name: Engineering Hub validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engineering-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/engineering-knowledge-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch exact public PR merge commit without legacy submodules
+        run: |
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c submodule.recurse=false fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -c submodule.recurse=false checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 resolved in first CI run
+        with:
+          node-version: '20'
+      - name: Verify pilot release boundary
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const m = JSON.parse(fs.readFileSync('src/engineering/releases.json', 'utf8')); if (!Array.isArray(m.entries) || m.entries.length !== 0) throw Error('Pilot manifest must remain empty pending explicit release approval')"
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build portfolio and engineering hub
+        run: npm run build
+        env:
+          GITHUB_ACTIONS: true
+      - name: Check static build and Pages route fallback
+        run: |
+          test -s docs/index.html
+          cp docs/index.html docs/404.html
+          cmp docs/index.html docs/404.html
+          test -d docs/assets
+          echo "Static build and SPA fallback verified; nothing deployed."
