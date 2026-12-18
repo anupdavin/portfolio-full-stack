@@ -20,6 +20,16 @@ export default function Portfolio(){
     return () => observer.disconnect()
   }, [])
 
+  // Hash links can be resolved before React mounts the target section.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (!id) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   return (
     <div className="min-h-screen bg-black text-green-400">
       <section id="hero" ref={(el) => { sectionRefs.current.hero = el }} className="min-h-screen flex items-center justify-center relative overflow-hidden">
