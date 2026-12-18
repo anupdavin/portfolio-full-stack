@@ -5,6 +5,7 @@ import TechStack from '@/components/portfolio/TechStack'
 import ProjectsShowcase from '@/components/portfolio/ProjectsShowcase'
 import ExperienceTimeline from '@/components/portfolio/ExperienceTimeline'
 import ContactTerminal from '@/components/portfolio/ContactTerminal'
+import Blog from '@/components/portfolio/Blog'
 import { Github, Linkedin } from 'lucide-react'
 
 export default function Portfolio(){
@@ -48,6 +49,10 @@ export default function Portfolio(){
         <ExperienceTimeline />
       </section>
 
+      <section id="blog" ref={(el) => { sectionRefs.current.blog = el }} className="scroll-mt-20 py-20 px-6 bg-gradient-to-b from-black via-gray-900 to-black">
+        <Blog />
+      </section>
+
       <section id="contact" ref={(el) => { sectionRefs.current.contact = el }} className="py-20 px-6">
         <ContactTerminal />
       </section>
@@ -66,7 +71,7 @@ export default function Portfolio(){
       </div>
 
       <div className="fixed left-8 top-1/2 -translate-y-1/2 z-50 hidden lg:flex flex-col gap-4">
-        {['hero', 'about', 'skills', 'projects', 'experience', 'contact'].map(section => (
+        {['hero', 'about', 'skills', 'projects', 'experience', 'blog', 'contact'].map(section => (
           <div key={section} className={`w-2 h-8 rounded-full transition-all duration-300 ${activeSection === section ? 'bg-green-400 glow-border' : 'bg-gray-600 hover:bg-gray-500'}`} />
         ))}
       </div>
